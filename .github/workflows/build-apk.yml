@@ -37,27 +37,25 @@ jobs:
         run: flutter pub get
 
       - name: Setup signing key
+        id: signing
         env:
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
           APK_SIGNING_CERTIFICATE: ${{ vars.APK_SIGNING_CERTIFICATE }}
         run: |
-          if [[ -z "$APK_SIGNING_KEY" ]]; then
-            echo "::error::APK_SIGNING_KEY secret is not set"
-            exit 1
+          if [[ -z "$APK_SIGNING_KEY" || -z "$APK_SIGNING_CERTIFICATE" ]]; then
+            echo "No signing key/certificate configured on this fork; skipping signed release build."
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          if [[ -z "$APK_SIGNING_CERTIFICATE" ]]; then
-            echo "::error::APK_SIGNING_CERTIFICATE variable is not set"
-            exit 1
-          fi
-          
+
           # Write the private key and certificate
           echo "$APK_SIGNING_KEY" > /tmp/signing-key.pem
           echo "$APK_SIGNING_CERTIFICATE" > /tmp/signing-cert.pem
-          
+
           # Create PKCS12 keystore
           openssl pkcs12 -export -inkey /tmp/signing-key.pem -in /tmp/signing-cert.pem \
             -out /tmp/keystore.p12 -name "release" -passout pass:android
-          
+
           # Create key.properties for Gradle
           cat > android/key.properties << EOF
           storePassword=android
@@ -66,7 +64,10 @@ jobs:
           storeFile=/tmp/keystore.p12
           EOF
 
+          echo "has_signing=true" >> "$GITHUB_OUTPUT"
+
       - name: Build Release APK
+        if: steps.signing.outputs.has_signing == 'true'
         run: flutter build apk --release --split-per-abi
 
       - name: Build Debug APK (dev builds only)
