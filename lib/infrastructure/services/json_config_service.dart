@@ -392,6 +392,38 @@ class JsonConfigService extends ConfigProvider {
     _config['clock_position'] = value;
   }
 
+  @override
+  bool get clockUse12HourFormat => _config['clock_use_12_hour_format'] ?? false;
+
+  @override
+  set clockUse12HourFormat(bool value) {
+    _config['clock_use_12_hour_format'] = value;
+  }
+
+  @override
+  bool get clockShowSeconds => _config['clock_show_seconds'] ?? false;
+
+  @override
+  set clockShowSeconds(bool value) {
+    _config['clock_show_seconds'] = value;
+  }
+
+  @override
+  bool get clockShowDate => _config['clock_show_date'] ?? false;
+
+  @override
+  set clockShowDate(bool value) {
+    _config['clock_show_date'] = value;
+  }
+
+  @override
+  bool get clockShowBackground => _config['clock_show_background'] ?? false;
+
+  @override
+  set clockShowBackground(bool value) {
+    _config['clock_show_background'] = value;
+  }
+
   // Weather overlay settings
   @override
   bool get showWeather => _config['show_weather'] ?? false;

@@ -117,6 +117,30 @@ class FakeConfigProvider extends ChangeNotifier implements ConfigProvider {
   set clockPosition(String value) {}
 
   @override
+  bool get clockUse12HourFormat => false;
+
+  @override
+  set clockUse12HourFormat(bool value) {}
+
+  @override
+  bool get clockShowSeconds => false;
+
+  @override
+  set clockShowSeconds(bool value) {}
+
+  @override
+  bool get clockShowDate => false;
+
+  @override
+  set clockShowDate(bool value) {}
+
+  @override
+  bool get clockShowBackground => false;
+
+  @override
+  set clockShowBackground(bool value) {}
+
+  @override
   bool get showWeather => false;
 
   @override

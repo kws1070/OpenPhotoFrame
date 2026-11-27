@@ -63,6 +63,18 @@ abstract class ConfigProvider extends ChangeNotifier {
   String get clockPosition; // 'bottomRight', 'bottomLeft', 'topRight', 'topLeft'
   set clockPosition(String value);
 
+  bool get clockUse12HourFormat; // false = 24-hour (default), true = 12-hour with AM/PM
+  set clockUse12HourFormat(bool value);
+
+  bool get clockShowSeconds; // Show :SS after the time
+  set clockShowSeconds(bool value);
+
+  bool get clockShowDate; // Show the date above/below the time
+  set clockShowDate(bool value);
+
+  bool get clockShowBackground; // Rounded semi-transparent card behind the clock
+  set clockShowBackground(bool value);
+
   // Weather overlay settings (shown together with the clock)
   bool get showWeather; // Show weather under the clock
   set showWeather(bool value);

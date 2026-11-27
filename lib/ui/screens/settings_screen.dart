@@ -66,6 +66,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late bool _showClock;
   late String _clockSize;
   late String _clockPosition;
+  late bool _clockUse12HourFormat;
+  late bool _clockShowSeconds;
+  late bool _clockShowDate;
+  late bool _clockShowBackground;
 
   // Weather overlay settings
   late bool _showWeather;
@@ -162,6 +166,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _showClock = config.showClock;
     _clockSize = config.clockSize;
     _clockPosition = config.clockPosition;
+    _clockUse12HourFormat = config.clockUse12HourFormat;
+    _clockShowSeconds = config.clockShowSeconds;
+    _clockShowDate = config.clockShowDate;
+    _clockShowBackground = config.clockShowBackground;
 
     _showWeather = config.showWeather;
     _weatherLatitude = config.weatherLatitude;
@@ -357,6 +365,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.showClock = _showClock;
     config.clockSize = _clockSize;
     config.clockPosition = _clockPosition;
+    config.clockUse12HourFormat = _clockUse12HourFormat;
+    config.clockShowSeconds = _clockShowSeconds;
+    config.clockShowDate = _clockShowDate;
+    config.clockShowBackground = _clockShowBackground;
     config.showWeather = _showWeather;
     config.weatherLatitude = _weatherLatitude;
     config.weatherLongitude = _weatherLongitude;
@@ -512,6 +524,48 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             _buildClockSizeSelector(),
             const SizedBox(height: 8),
             _buildClockPositionSelector(),
+
+            const SizedBox(height: 8),
+
+            SwitchListTile(
+              dense: true,
+              title: const Text('12시간제로 표시'),
+              subtitle: const Text('끄면 24시간제(예: 15:30), 켜면 12시간제 + 오전/오후(예: 오후 3:30)로 표시'),
+              value: _clockUse12HourFormat,
+              onChanged: (value) {
+                setState(() => _clockUse12HourFormat = value);
+              },
+            ),
+
+            SwitchListTile(
+              dense: true,
+              title: const Text('초 표시'),
+              subtitle: const Text('시:분 뒤에 초까지 표시합니다'),
+              value: _clockShowSeconds,
+              onChanged: (value) {
+                setState(() => _clockShowSeconds = value);
+              },
+            ),
+
+            SwitchListTile(
+              dense: true,
+              title: const Text('날짜 표시'),
+              subtitle: const Text('시계 위에 오늘 날짜를 함께 표시합니다'),
+              value: _clockShowDate,
+              onChanged: (value) {
+                setState(() => _clockShowDate = value);
+              },
+            ),
+
+            SwitchListTile(
+              dense: true,
+              title: const Text('반투명 배경'),
+              subtitle: const Text('시계(와 날씨) 뒤에 모서리가 둥근 반투명 사각형 배경을 넣어 가독성을 높입니다'),
+              value: _clockShowBackground,
+              onChanged: (value) {
+                setState(() => _clockShowBackground = value);
+              },
+            ),
           ],
 
           const SizedBox(height: 16),
