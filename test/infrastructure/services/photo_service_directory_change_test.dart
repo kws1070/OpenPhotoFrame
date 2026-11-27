@@ -89,7 +89,12 @@ class MockConfigProvider extends ChangeNotifier implements ConfigProvider {
   bool get blurBorders => true;
   @override
   set blurBorders(bool value) {}
-  
+
+  @override
+  bool get cropToFill => false;
+  @override
+  set cropToFill(bool value) {}
+
   @override
   int get syncIntervalMinutes => _syncIntervalMinutes;
   @override
@@ -146,6 +151,31 @@ class MockConfigProvider extends ChangeNotifier implements ConfigProvider {
   String get clockPosition => 'bottomRight';
   @override
   set clockPosition(String value) {}
+
+  @override
+  bool get showWeather => false;
+  @override
+  set showWeather(bool value) {}
+
+  @override
+  double? get weatherLatitude => null;
+  @override
+  set weatherLatitude(double? value) {}
+
+  @override
+  double? get weatherLongitude => null;
+  @override
+  set weatherLongitude(double? value) {}
+
+  @override
+  String? get weatherLocationName => null;
+  @override
+  set weatherLocationName(String? value) {}
+
+  @override
+  String get weatherUnit => 'celsius';
+  @override
+  set weatherUnit(String value) {}
 
   @override
   bool get showPhotoInfo => false;

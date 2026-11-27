@@ -19,6 +19,9 @@ abstract class ConfigProvider extends ChangeNotifier {
 
   bool get blurBorders; // Blur borders outside image
   set blurBorders(bool value);
+
+  bool get cropToFill; // Crop photo edge-to-edge to fill screen (no borders at all)
+  set cropToFill(bool value);
   
   // Sync settings
   int get syncIntervalMinutes; // 0 = disabled, otherwise interval in minutes
@@ -59,7 +62,23 @@ abstract class ConfigProvider extends ChangeNotifier {
   
   String get clockPosition; // 'bottomRight', 'bottomLeft', 'topRight', 'topLeft'
   set clockPosition(String value);
-  
+
+  // Weather overlay settings (shown together with the clock)
+  bool get showWeather; // Show weather under the clock
+  set showWeather(bool value);
+
+  double? get weatherLatitude; // Location for weather lookup
+  set weatherLatitude(double? value);
+
+  double? get weatherLongitude;
+  set weatherLongitude(double? value);
+
+  String? get weatherLocationName; // Human-readable label for the chosen location
+  set weatherLocationName(String? value);
+
+  String get weatherUnit; // 'celsius' or 'fahrenheit'
+  set weatherUnit(String value);
+
   // Display schedule settings (day/night mode)
   bool get scheduleEnabled; // Enable day/night schedule
   set scheduleEnabled(bool value);

@@ -20,6 +20,7 @@ import '../../infrastructure/services/webdav_sync_service.dart';
 import '../../infrastructure/services/autostart_service.dart';
 import '../../infrastructure/services/native_screen_control_service.dart';
 import '../../infrastructure/services/keep_alive_service.dart';
+import '../../infrastructure/services/weather_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 const PermissionRequestOption _devicePhotoPermissionRequest =
@@ -46,6 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late int _slideDurationMinutes;
   late double _transitionDurationSeconds;
   late bool _blurBorders;
+  late bool _cropToFill;
   late String _syncType;
   late TextEditingController _nextcloudUrlController;
   late WebDavAuthMode _webdavAuthMode;
@@ -64,7 +66,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late bool _showClock;
   late String _clockSize;
   late String _clockPosition;
-  
+
+  // Weather overlay settings
+  late bool _showWeather;
+  double? _weatherLatitude;
+  double? _weatherLongitude;
+  String? _weatherLocationName;
+  late String _weatherUnit;
+  bool _isSearchingWeatherLocation = false;
+  final TextEditingController _weatherLocationController = TextEditingController();
+
   // Photo info settings
   late bool _showPhotoInfo;
   late String _photoInfoPosition;
@@ -129,6 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _slideDurationMinutes = (config.slideDurationSeconds / 60).round().clamp(1, 15);
     _transitionDurationSeconds = (config.transitionDurationMs / 1000.0).clamp(0.5, 5.0);
     _blurBorders = config.blurBorders;
+    _cropToFill = config.cropToFill;
     // Default sync type: app_folder on Android, local_folder on Desktop
     final defaultSyncType = Platform.isAndroid ? 'app_folder' : 'local_folder';
     _syncType = config.activeSourceType.isEmpty ? defaultSyncType : config.activeSourceType;
@@ -150,7 +162,14 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _showClock = config.showClock;
     _clockSize = config.clockSize;
     _clockPosition = config.clockPosition;
-    
+
+    _showWeather = config.showWeather;
+    _weatherLatitude = config.weatherLatitude;
+    _weatherLongitude = config.weatherLongitude;
+    _weatherLocationName = config.weatherLocationName;
+    _weatherUnit = config.weatherUnit;
+    _weatherLocationController.text = _weatherLocationName ?? '';
+
     // Photo info settings
     _showPhotoInfo = config.showPhotoInfo;
     _photoInfoPosition = config.photoInfoPosition;
@@ -286,6 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _nextcloudUrlController.dispose();
     _webdavUserController.dispose();
     _webdavPasswordController.dispose();
+    _weatherLocationController.dispose();
     super.dispose();
   }
   
@@ -317,6 +337,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.slideDurationSeconds = _slideDurationMinutes * 60;
     config.transitionDurationMs = (_transitionDurationSeconds * 1000).round();
     config.blurBorders = _blurBorders;
+    config.cropToFill = _cropToFill;
     // app_folder and local_folder both use empty activeSourceType (no sync)
     final isLocalMode = _syncType == 'local_folder' || _syncType == 'app_folder';
     config.activeSourceType = isLocalMode ? '' : _syncType;
@@ -336,7 +357,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.showClock = _showClock;
     config.clockSize = _clockSize;
     config.clockPosition = _clockPosition;
-    
+    config.showWeather = _showWeather;
+    config.weatherLatitude = _weatherLatitude;
+    config.weatherLongitude = _weatherLongitude;
+    config.weatherLocationName = _weatherLocationName;
+    config.weatherUnit = _weatherUnit;
+
     // Photo info settings
     config.showPhotoInfo = _showPhotoInfo;
     config.photoInfoPosition = _photoInfoPosition;
@@ -439,13 +465,27 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             subtitle: Text(AppLocalizations.of(context)!.blurBordersSubtitle),
             secondary: const Icon(Icons.blur_linear),
             value: _blurBorders,
+            onChanged: _cropToFill
+                ? null
+                : (value) {
+                    setState(() => _blurBorders = value);
+                  },
+          ),
+
+          const SizedBox(height: 8),
+
+          SwitchListTile(
+            title: const Text('화면 꽉 채우기 (크롭)'),
+            subtitle: const Text('세로/가로 사진 모두 여백 없이 화면 전체를 채우도록 잘라서 표시합니다'),
+            secondary: const Icon(Icons.crop),
+            value: _cropToFill,
             onChanged: (value) {
-              setState(() => _blurBorders = value);
+              setState(() => _cropToFill = value);
             },
           ),
-          
+
           const SizedBox(height: 16),
-          
+
           // Screen Orientation
           _buildScreenOrientationSelector(),
           
@@ -473,11 +513,50 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             const SizedBox(height: 8),
             _buildClockPositionSelector(),
           ],
-          
+
+          const SizedBox(height: 16),
+
+          SwitchListTile(
+            title: const Text('날씨 표시'),
+            subtitle: const Text('시계 아래에 현재 기온과 날씨를 함께 표시합니다 (위치 설정 필요)'),
+            secondary: const Icon(Icons.wb_sunny_outlined),
+            value: _showWeather,
+            onChanged: (value) {
+              setState(() => _showWeather = value);
+            },
+          ),
+
+          if (_showWeather) ...[
+            const SizedBox(height: 8),
+            _buildWeatherLocationPicker(),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.thermostat, size: 20),
+                  const SizedBox(width: 12),
+                  const Text('단위'),
+                  const Spacer(),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'celsius', label: Text('°C')),
+                      ButtonSegment(value: 'fahrenheit', label: Text('°F')),
+                    ],
+                    selected: {_weatherUnit},
+                    onSelectionChanged: (value) {
+                      setState(() => _weatherUnit = value.first);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           const SizedBox(height: 24),
           const Divider(),
           const SizedBox(height: 16),
-          
+
           // === PHOTO INFO SETTINGS ===
           _buildSectionHeader(AppLocalizations.of(context)!.sectionPhotoInfo),
           const SizedBox(height: 8),
@@ -2015,6 +2094,144 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     );
   }
   
+  Widget _buildWeatherLocationPicker() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.place_outlined, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              _weatherLocationName ?? '위치가 설정되지 않음',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _weatherLocationName == null
+                    ? Theme.of(context).colorScheme.error
+                    : null,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: _openWeatherLocationSearch,
+            child: const Text('위치 검색'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openWeatherLocationSearch() async {
+    List<GeocodingResult> results = [];
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            Future<void> doSearch() async {
+              final query = _weatherLocationController.text.trim();
+              if (query.isEmpty) return;
+              setDialogState(() {
+                _isSearchingWeatherLocation = true;
+                errorText = null;
+              });
+              final found = await WeatherService.searchLocation(query);
+              setDialogState(() {
+                _isSearchingWeatherLocation = false;
+                results = found;
+                if (found.isEmpty) {
+                  errorText = '검색 결과가 없습니다';
+                }
+              });
+            }
+
+            return AlertDialog(
+              title: const Text('날씨 위치 검색'),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _weatherLocationController,
+                            decoration: const InputDecoration(
+                              hintText: '도시 또는 지역 이름 (예: Anyang)',
+                            ),
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => doSearch(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _isSearchingWeatherLocation
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : IconButton(
+                                icon: const Icon(Icons.search),
+                                onPressed: doSearch,
+                              ),
+                      ],
+                    ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        errorText!,
+                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
+                    ],
+                    if (results.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 240),
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: results.length,
+                          itemBuilder: (context, index) {
+                            final r = results[index];
+                            return ListTile(
+                              title: Text(r.displayName.isEmpty ? r.name : r.displayName),
+                              subtitle: Text(
+                                '${r.latitude.toStringAsFixed(3)}, ${r.longitude.toStringAsFixed(3)}',
+                              ),
+                              onTap: () {
+                                setState(() {
+                                  _weatherLatitude = r.latitude;
+                                  _weatherLongitude = r.longitude;
+                                  _weatherLocationName =
+                                      r.displayName.isEmpty ? r.name : r.displayName;
+                                  _weatherLocationController.text = _weatherLocationName!;
+                                });
+                                Navigator.of(dialogContext).pop();
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('닫기'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _triggerSync() async {
     // First save the current settings
     await _saveSettings();

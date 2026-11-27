@@ -268,6 +268,14 @@ class JsonConfigService extends ConfigProvider {
     _config['blur_borders'] = value;
   }
 
+  @override
+  bool get cropToFill => _config['crop_to_fill'] ?? false;
+
+  @override
+  set cropToFill(bool value) {
+    _config['crop_to_fill'] = value;
+  }
+
 
   // Sync settings
   @override
@@ -383,7 +391,60 @@ class JsonConfigService extends ConfigProvider {
   set clockPosition(String value) {
     _config['clock_position'] = value;
   }
-  
+
+  // Weather overlay settings
+  @override
+  bool get showWeather => _config['show_weather'] ?? false;
+
+  @override
+  set showWeather(bool value) {
+    _config['show_weather'] = value;
+  }
+
+  @override
+  double? get weatherLatitude => (_config['weather_latitude'] as num?)?.toDouble();
+
+  @override
+  set weatherLatitude(double? value) {
+    if (value == null) {
+      _config.remove('weather_latitude');
+    } else {
+      _config['weather_latitude'] = value;
+    }
+  }
+
+  @override
+  double? get weatherLongitude => (_config['weather_longitude'] as num?)?.toDouble();
+
+  @override
+  set weatherLongitude(double? value) {
+    if (value == null) {
+      _config.remove('weather_longitude');
+    } else {
+      _config['weather_longitude'] = value;
+    }
+  }
+
+  @override
+  String? get weatherLocationName => _config['weather_location_name'];
+
+  @override
+  set weatherLocationName(String? value) {
+    if (value == null) {
+      _config.remove('weather_location_name');
+    } else {
+      _config['weather_location_name'] = value;
+    }
+  }
+
+  @override
+  String get weatherUnit => _config['weather_unit'] ?? 'celsius';
+
+  @override
+  set weatherUnit(String value) {
+    _config['weather_unit'] = value;
+  }
+
   // Display schedule settings (day/night mode)
   @override
   bool get scheduleEnabled => _config['schedule_enabled'] ?? false;

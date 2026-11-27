@@ -696,6 +696,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
               photo: slide.photo,
               screenSize: _screenSize!,
               blurBorders: config.blurBorders,
+              cropToFill: config.cropToFill,
             );
             
             // Use slide animation for manual navigation, fade for auto-advance
@@ -727,9 +728,15 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
           // 2. Clock Overlay
           if (config.showClock)
             ClockOverlay(
-              key: ValueKey('clock_${config.clockSize}_${config.clockPosition}'),
+              key: ValueKey(
+                'clock_${config.clockSize}_${config.clockPosition}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
+              ),
               size: config.clockSize,
               position: config.clockPosition,
+              showWeather: config.showWeather,
+              weatherLatitude: config.weatherLatitude,
+              weatherLongitude: config.weatherLongitude,
+              weatherUnit: config.weatherUnit,
             ),
 
           // 3. Photo Info Overlay
