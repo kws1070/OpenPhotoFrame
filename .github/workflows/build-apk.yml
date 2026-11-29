@@ -36,6 +36,13 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Compute build metadata
+        run: |
+          VERSION=$(grep 'version:' pubspec.yaml | sed 's/version: //' | sed 's/+.*//')
+          COMMIT_COUNT=$(printf "%04d" $(git rev-list --count HEAD))
+          echo "VERSION=${VERSION}" >> $GITHUB_ENV
+          echo "COMMIT_COUNT=${COMMIT_COUNT}" >> $GITHUB_ENV
+
       - name: Setup signing key
         id: signing
         env:
@@ -68,17 +75,24 @@ jobs:
 
       - name: Build Release APK
         if: steps.signing.outputs.has_signing == 'true'
-        run: flutter build apk --release --split-per-abi
+        run: |
+          flutter build apk --release --split-per-abi \
+            --dart-define=BUILD_COMMIT=${{ github.sha }} \
+            --dart-define=BUILD_COMMIT_COUNT=${{ env.COMMIT_COUNT }}
 
       - name: Build Debug APK (dev builds only)
         if: github.ref == 'refs/heads/master'
-        run: flutter build apk --debug
+        run: |
+          flutter build apk --debug \
+            --dart-define=BUILD_COMMIT=${{ github.sha }} \
+            --dart-define=BUILD_COMMIT_COUNT=${{ env.COMMIT_COUNT }}
 
       - name: Rename APKs
         run: |
-          VERSION=$(grep 'version:' pubspec.yaml | sed 's/version: //' | sed 's/+.*//')
+          VERSION="${{ env.VERSION }}"
+          COMMIT_COUNT="${{ env.COMMIT_COUNT }}"
           APK_DIR="build/app/outputs/flutter-apk"
-          
+
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             # Tag build: use clean version
             for abi in arm64-v8a armeabi-v7a x86_64; do
@@ -89,7 +103,6 @@ jobs:
             echo "APK_PATTERN=OpenPhotoFrame-${VERSION}-*.apk" >> $GITHUB_ENV
           else
             # Branch build: add -dev and commit count
-            COMMIT_COUNT=$(printf "%04d" $(git rev-list --count HEAD))
             for abi in arm64-v8a armeabi-v7a x86_64; do
               if [[ -f "${APK_DIR}/app-${abi}-release.apk" ]]; then
                 mv "${APK_DIR}/app-${abi}-release.apk" "${APK_DIR}/OpenPhotoFrame-${VERSION}-dev-${COMMIT_COUNT}-${abi}.apk"
@@ -101,7 +114,6 @@ jobs:
             fi
             echo "APK_PATTERN=OpenPhotoFrame-${VERSION}-dev-${COMMIT_COUNT}-*.apk" >> $GITHUB_ENV
           fi
-          echo "VERSION=${VERSION}" >> $GITHUB_ENV
           echo "APK_DIR=${APK_DIR}" >> $GITHUB_ENV
 
       - name: Create Release (on tag push)

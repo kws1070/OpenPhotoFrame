@@ -18,14 +18,22 @@ class UpdateInfo {
     required this.downloadUrl,
     required this.assetName,
     this.releaseNotes,
+    this.buildCommitCount,
   });
 
-  /// Semantic version without leading 'v' (e.g. "1.11.0").
+  /// Display version/build label (e.g. "1.11.0" for a tagged release, or
+  /// "dev-0083" for a continuous build from master).
   final String version;
   final String tag;
   final String downloadUrl;
   final String assetName;
   final String? releaseNotes;
+
+  /// Commit count embedded in the dev build's filename (the `dev-NNNN`
+  /// segment). Used to compare two untagged dev builds when a semantic
+  /// version comparison isn't meaningful (pubspec version stays the same
+  /// across commits). Null for a proper tagged release.
+  final int? buildCommitCount;
 }
 
 typedef UpdatePromptCallback = void Function(UpdateInfo info);
@@ -42,8 +50,19 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   })  : _config = configProvider,
         _dio = dio ?? Dio();
 
-  static const _owner = 'micw';
+  // Points at this fork, which publishes continuous dev builds to the
+  // `dev-latest` pre-release on every push to master.
+  static const _owner = 'kws1070';
   static const _repo = 'OpenPhotoFrame';
+  static const _devTag = 'dev-latest';
+
+  /// Commit count this running build was compiled from (injected via
+  /// `--dart-define=BUILD_COMMIT_COUNT=...` in the CI workflow). 0 if the
+  /// build didn't set it (e.g. a local build made without the CI workflow).
+  static const _buildCommitCount = int.fromEnvironment(
+    'BUILD_COMMIT_COUNT',
+    defaultValue: 0,
+  );
 
   /// Periodic fallback interval while the app keeps running.
   static const _checkInterval = Duration(hours: 8);
@@ -118,10 +137,10 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       await _config.save();
       if (info == null) return null;
 
-      final pkg = await PackageInfo.fromPlatform();
-      if (_compareVersions(info.version, pkg.version) <= 0) {
+      if (!await _isNewer(info)) {
         _log.info(
-          'No newer release (current ${pkg.version}, latest ${info.version})',
+          'No newer build available (current build #$_buildCommitCount, '
+          'latest ${info.version})',
         );
         return null;
       }
@@ -145,9 +164,23 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Whether [info] is newer than the running build. Prefers comparing the
+  /// dev-build commit counts (reliable for continuous `dev-latest` builds,
+  /// where the pubspec version doesn't change between commits); falls back
+  /// to semantic version comparison for a proper tagged release, or if this
+  /// build wasn't compiled with the commit count embedded.
+  Future<bool> _isNewer(UpdateInfo info) async {
+    final remoteCount = info.buildCommitCount;
+    if (remoteCount != null && _buildCommitCount > 0) {
+      return remoteCount > _buildCommitCount;
+    }
+    final pkg = await PackageInfo.fromPlatform();
+    return _compareVersions(info.version, pkg.version) > 0;
+  }
+
   Future<UpdateInfo?> _fetchLatest() async {
     final res = await _dio.get(
-      'https://api.github.com/repos/$_owner/$_repo/releases/latest',
+      'https://api.github.com/repos/$_owner/$_repo/releases/tags/$_devTag',
       options: Options(
         responseType: ResponseType.json,
         headers: {'Accept': 'application/vnd.github+json'},
@@ -155,9 +188,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     );
 
     final data = res.data as Map<String, dynamic>;
-    final tag = '${data['tag_name'] ?? ''}';
-    if (tag.isEmpty) return null;
-    final version = tag.startsWith('v') ? tag.substring(1) : tag;
+    final body = data['body'] as String?;
 
     final assets = (data['assets'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
@@ -165,17 +196,31 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     final abis = await NativeUpdaterService.getSupportedAbis();
     final asset = _pickAsset(assets, abis);
     if (asset == null) {
-      _log.warning('No installable APK asset found in latest release');
+      _log.warning('No installable APK asset found in $_devTag release');
       return null;
     }
 
+    final assetName = '${asset['name']}';
+    final commitCount = _parseCommitCount(assetName);
+
     return UpdateInfo(
-      version: version,
-      tag: tag,
+      version: commitCount != null
+          ? 'dev-${commitCount.toString().padLeft(4, '0')}'
+          : _devTag,
+      tag: _devTag,
       downloadUrl: '${asset['browser_download_url']}',
-      assetName: '${asset['name']}',
-      releaseNotes: data['body'] as String?,
+      assetName: assetName,
+      releaseNotes: body,
+      buildCommitCount: commitCount,
     );
+  }
+
+  /// Extracts the commit-count segment from a dev build's filename, e.g.
+  /// "OpenPhotoFrame-1.12.1-dev-0083-arm64-v8a.apk" -> 83.
+  int? _parseCommitCount(String assetName) {
+    final match = RegExp(r'-dev-(\d+)-').firstMatch(assetName);
+    if (match == null) return null;
+    return int.tryParse(match.group(1)!);
   }
 
   /// Picks the APK asset matching the device ABI, falling back to a universal
