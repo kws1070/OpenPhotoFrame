@@ -263,6 +263,26 @@ class MockConfigProvider extends ChangeNotifier implements ConfigProvider {
   set useNativeScreenOff(bool value) {}
 
   @override
+  bool get hourlyChimeEnabled => false;
+  @override
+  set hourlyChimeEnabled(bool value) {}
+
+  @override
+  String get hourlyChimeSound => 'bell';
+  @override
+  set hourlyChimeSound(String value) {}
+
+  @override
+  double get hourlyChimeVolume => 0.8;
+  @override
+  set hourlyChimeVolume(double value) {}
+
+  @override
+  bool get hourlyChimeQuietAtNight => true;
+  @override
+  set hourlyChimeQuietAtNight(bool value) {}
+
+  @override
   String get screenOrientation => 'auto';
   @override
   set screenOrientation(String value) {}

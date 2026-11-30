@@ -115,7 +115,20 @@ abstract class ConfigProvider extends ChangeNotifier {
   
   bool get useNativeScreenOff; // Use Device Admin lockNow() for true screen off (Android)
   set useNativeScreenOff(bool value);
-  
+
+  // Hourly chime settings
+  bool get hourlyChimeEnabled; // Play a sound at the top of every hour
+  set hourlyChimeEnabled(bool value);
+
+  String get hourlyChimeSound; // 'bell' or 'digital'
+  set hourlyChimeSound(String value);
+
+  double get hourlyChimeVolume; // 0.0 - 1.0
+  set hourlyChimeVolume(double value);
+
+  bool get hourlyChimeQuietAtNight; // Skip the chime while the day/night schedule says it's night
+  set hourlyChimeQuietAtNight(bool value);
+
   // Custom photo directory (for "local folder" mode)
   String? get customPhotoPath; // null = use internal app folder, otherwise external path
   set customPhotoPath(String? value);

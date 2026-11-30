@@ -21,6 +21,7 @@ import '../../infrastructure/services/autostart_service.dart';
 import '../../infrastructure/services/native_screen_control_service.dart';
 import '../../infrastructure/services/keep_alive_service.dart';
 import '../../infrastructure/services/weather_service.dart';
+import '../../infrastructure/services/hourly_chime_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 const PermissionRequestOption _devicePhotoPermissionRequest =
@@ -77,6 +78,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   double? _weatherLongitude;
   String? _weatherLocationName;
   late String _weatherUnit;
+
+  // Hourly chime settings
+  late bool _hourlyChimeEnabled;
+  late String _hourlyChimeSound;
+  late double _hourlyChimeVolume;
+  late bool _hourlyChimeQuietAtNight;
   bool _isSearchingWeatherLocation = false;
   final TextEditingController _weatherLocationController = TextEditingController();
 
@@ -176,6 +183,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _weatherLongitude = config.weatherLongitude;
     _weatherLocationName = config.weatherLocationName;
     _weatherUnit = config.weatherUnit;
+    _hourlyChimeEnabled = config.hourlyChimeEnabled;
+    _hourlyChimeSound = config.hourlyChimeSound;
+    _hourlyChimeVolume = config.hourlyChimeVolume;
+    _hourlyChimeQuietAtNight = config.hourlyChimeQuietAtNight;
     _weatherLocationController.text = _weatherLocationName ?? '';
 
     // Photo info settings
@@ -374,6 +385,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.weatherLongitude = _weatherLongitude;
     config.weatherLocationName = _weatherLocationName;
     config.weatherUnit = _weatherUnit;
+    config.hourlyChimeEnabled = _hourlyChimeEnabled;
+    config.hourlyChimeSound = _hourlyChimeSound;
+    config.hourlyChimeVolume = _hourlyChimeVolume;
+    config.hourlyChimeQuietAtNight = _hourlyChimeQuietAtNight;
 
     // Photo info settings
     config.showPhotoInfo = _showPhotoInfo;
@@ -604,6 +619,93 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   ),
                 ],
               ),
+            ),
+          ],
+
+          const SizedBox(height: 24),
+          const Divider(),
+          const SizedBox(height: 16),
+
+          // === HOURLY CHIME SETTINGS ===
+          _buildSectionHeader('정시 알림'),
+          const SizedBox(height: 8),
+
+          SwitchListTile(
+            title: const Text('정시마다 알림음 재생'),
+            subtitle: const Text('매시 정각(1:00, 2:00 ...)에 짧은 알림음을 재생합니다'),
+            secondary: const Icon(Icons.notifications_active_outlined),
+            value: _hourlyChimeEnabled,
+            onChanged: (value) {
+              setState(() => _hourlyChimeEnabled = value);
+            },
+          ),
+
+          if (_hourlyChimeEnabled) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.music_note_outlined, size: 20),
+                  const SizedBox(width: 12),
+                  const Text('소리'),
+                  const Spacer(),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'bell', label: Text('벨')),
+                      ButtonSegment(value: 'digital', label: Text('디지털음')),
+                    ],
+                    selected: {_hourlyChimeSound},
+                    onSelectionChanged: (value) {
+                      setState(() => _hourlyChimeSound = value.first);
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 4),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.volume_up_outlined, size: 20),
+                  const SizedBox(width: 12),
+                  const Text('음량'),
+                  Expanded(
+                    child: Slider(
+                      value: _hourlyChimeVolume,
+                      onChanged: (value) {
+                        setState(() => _hourlyChimeVolume = value);
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.play_circle_outline),
+                    tooltip: '테스트 재생',
+                    onPressed: () async {
+                      // Apply pending changes first so the preview reflects
+                      // the sound/volume the user is currently choosing.
+                      final config = context.read<ConfigProvider>();
+                      config.hourlyChimeSound = _hourlyChimeSound;
+                      config.hourlyChimeVolume = _hourlyChimeVolume;
+                      await config.save();
+                      await context.read<HourlyChimeService>().playTestChime();
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            SwitchListTile(
+              dense: true,
+              title: const Text('야간에는 알림 끄기'),
+              subtitle: const Text('위 "화면 일정"의 야간 시간대에는 알림음을 재생하지 않습니다'),
+              value: _hourlyChimeQuietAtNight,
+              onChanged: (value) {
+                setState(() => _hourlyChimeQuietAtNight = value);
+              },
             ),
           ],
 

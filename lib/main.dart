@@ -22,6 +22,7 @@ import 'infrastructure/services/photo_service.dart';
 import 'infrastructure/services/local_storage_provider.dart';
 import 'infrastructure/services/native_display_controller.dart';
 import 'infrastructure/services/update_service.dart';
+import 'infrastructure/services/hourly_chime_service.dart';
 import 'infrastructure/repositories/hybrid_photo_repository.dart';
 import 'infrastructure/strategies/weighted_freshness_strategy.dart';
 import 'ui/dialogs/update_dialog.dart';
@@ -154,6 +155,19 @@ class OpenPhotoFrameApp extends StatelessWidget {
             service.start();
             return service;
           },
+        ),
+
+        // Plays a sound at the top of every hour, if enabled in settings.
+        Provider<HourlyChimeService>(
+          lazy: false,
+          create: (context) {
+            final service = HourlyChimeService(
+              configProvider: context.read<ConfigProvider>(),
+            );
+            service.start();
+            return service;
+          },
+          dispose: (context, service) => service.dispose(),
         ),
       ],
       child: MaterialApp(

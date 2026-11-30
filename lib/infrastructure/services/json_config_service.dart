@@ -549,7 +549,41 @@ class JsonConfigService extends ConfigProvider {
   set useNativeScreenOff(bool value) {
     _config['use_native_screen_off'] = value;
   }
-  
+
+  // Hourly chime settings
+  @override
+  bool get hourlyChimeEnabled => _config['hourly_chime_enabled'] ?? false;
+
+  @override
+  set hourlyChimeEnabled(bool value) {
+    _config['hourly_chime_enabled'] = value;
+  }
+
+  @override
+  String get hourlyChimeSound => _config['hourly_chime_sound'] ?? 'bell';
+
+  @override
+  set hourlyChimeSound(String value) {
+    _config['hourly_chime_sound'] = value;
+  }
+
+  @override
+  double get hourlyChimeVolume =>
+      (_config['hourly_chime_volume'] as num?)?.toDouble() ?? 0.8;
+
+  @override
+  set hourlyChimeVolume(double value) {
+    _config['hourly_chime_volume'] = value;
+  }
+
+  @override
+  bool get hourlyChimeQuietAtNight => _config['hourly_chime_quiet_at_night'] ?? true;
+
+  @override
+  set hourlyChimeQuietAtNight(bool value) {
+    _config['hourly_chime_quiet_at_night'] = value;
+  }
+
   // Custom photo directory (for "local folder" mode)
   @override
   String? get customPhotoPath => _config['custom_photo_path'];
