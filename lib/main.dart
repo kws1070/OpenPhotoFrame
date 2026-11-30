@@ -182,6 +182,7 @@ class OpenPhotoFrameApp extends StatelessWidget {
         supportedLocales: const [
           Locale('en'),
           Locale('de'),
+          Locale('ko'),
         ],
         themeMode: ThemeMode.dark,
         darkTheme: ThemeData(

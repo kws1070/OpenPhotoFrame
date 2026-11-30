@@ -67,6 +67,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late bool _showClock;
   late String _clockSize;
   late String _clockPosition;
+  late String _clockStyle;
+  late String _clockTextColor;
+  late String _clockLayout;
   late bool _clockUse12HourFormat;
   late bool _clockShowSeconds;
   late bool _clockShowDate;
@@ -173,6 +176,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _showClock = config.showClock;
     _clockSize = config.clockSize;
     _clockPosition = config.clockPosition;
+    _clockStyle = config.clockStyle;
+    _clockTextColor = config.clockTextColor;
+    _clockLayout = config.clockLayout;
     _clockUse12HourFormat = config.clockUse12HourFormat;
     _clockShowSeconds = config.clockShowSeconds;
     _clockShowDate = config.clockShowDate;
@@ -376,6 +382,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.showClock = _showClock;
     config.clockSize = _clockSize;
     config.clockPosition = _clockPosition;
+    config.clockStyle = _clockStyle;
+    config.clockTextColor = _clockTextColor;
+    config.clockLayout = _clockLayout;
     config.clockUse12HourFormat = _clockUse12HourFormat;
     config.clockShowSeconds = _clockShowSeconds;
     config.clockShowDate = _clockShowDate;
@@ -539,6 +548,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             _buildClockSizeSelector(),
             const SizedBox(height: 8),
             _buildClockPositionSelector(),
+            const SizedBox(height: 16),
+            _buildClockStyleSelector(),
+            const SizedBox(height: 16),
+            _buildClockColorSelector(),
+            const SizedBox(height: 16),
+            _buildClockLayoutSelector(),
 
             const SizedBox(height: 8),
 
@@ -2183,37 +2198,27 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           Center(
             child: Container(
               width: 160,
-              height: 100,
+              height: 160,
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.grey),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Stack(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Top Left
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: _buildPositionButton('topLeft', '⌜'),
-                  ),
-                  // Top Right
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: _buildPositionButton('topRight', '⌝'),
-                  ),
-                  // Bottom Left
-                  Positioned(
-                    bottom: 8,
-                    left: 8,
-                    child: _buildPositionButton('bottomLeft', '⌞'),
-                  ),
-                  // Bottom Right
-                  Positioned(
-                    bottom: 8,
-                    right: 8,
-                    child: _buildPositionButton('bottomRight', '⌟'),
-                  ),
+                  for (final row in const [
+                    ['topLeft', 'topCenter', 'topRight'],
+                    ['centerLeft', 'center', 'centerRight'],
+                    ['bottomLeft', 'bottomCenter', 'bottomRight'],
+                  ])
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (final position in row)
+                          _buildPositionButton(position),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -2222,8 +2227,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       ),
     );
   }
-  
-  Widget _buildPositionButton(String position, String label) {
+
+  Widget _buildPositionButton(String position) {
     final isSelected = _clockPosition == position;
     return GestureDetector(
       onTap: () => setState(() => _clockPosition = position),
@@ -2238,18 +2243,123 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ),
         ),
         child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 18,
-              color: isSelected ? Colors.white : Colors.grey,
-            ),
+          child: Icon(
+            position == 'center' ? Icons.circle : Icons.circle,
+            size: position == 'center' ? 8 : 6,
+            color: isSelected ? Colors.white : Colors.grey,
           ),
         ),
       ),
     );
   }
-  
+
+  Widget _buildClockStyleSelector() {
+    const styles = [
+      ('elegant', '엘레강스'),
+      ('bold', '볼드'),
+      ('mono', '디지털'),
+      ('minimal', '미니멀'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.text_fields, size: 20),
+          const SizedBox(width: 12),
+          const Text('스타일'),
+          const Spacer(),
+          Flexible(
+            child: SegmentedButton<String>(
+              segments: [
+                for (final (value, label) in styles)
+                  ButtonSegment(value: value, label: Text(label)),
+              ],
+              selected: {_clockStyle},
+              onSelectionChanged: (value) {
+                setState(() => _clockStyle = value.first);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClockColorSelector() {
+    const colors = [
+      ('white', Colors.white),
+      ('black', Colors.black),
+      ('amber', Colors.amber),
+      ('cyan', Colors.cyanAccent),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.palette_outlined, size: 20),
+          const SizedBox(width: 12),
+          const Text('색상'),
+          const Spacer(),
+          for (final (value, color) in colors)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: GestureDetector(
+                onTap: () => setState(() => _clockTextColor = value),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: _clockTextColor == value
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.grey,
+                      width: _clockTextColor == value ? 3 : 1,
+                    ),
+                  ),
+                  child: _clockTextColor == value
+                      ? Icon(
+                          Icons.check,
+                          size: 16,
+                          color: color == Colors.white || color == Colors.amber
+                              ? Colors.black
+                              : Colors.white,
+                        )
+                      : null,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClockLayoutSelector() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.view_agenda_outlined, size: 20),
+          const SizedBox(width: 12),
+          const Text('레이아웃'),
+          const Spacer(),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'stacked', label: Text('세로 배치')),
+              ButtonSegment(value: 'inline', label: Text('한 줄 배치')),
+            ],
+            selected: {_clockLayout},
+            onSelectionChanged: (value) {
+              setState(() => _clockLayout = value.first);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+
   Widget _buildWeatherLocationPicker() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),

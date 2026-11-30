@@ -60,8 +60,19 @@ abstract class ConfigProvider extends ChangeNotifier {
   String get clockSize; // 'small', 'medium', 'large'
   set clockSize(String value);
   
-  String get clockPosition; // 'bottomRight', 'bottomLeft', 'topRight', 'topLeft'
+  // 'topLeft', 'topCenter', 'topRight', 'centerLeft', 'center', 'centerRight',
+  // 'bottomLeft', 'bottomCenter', 'bottomRight'
+  String get clockPosition;
   set clockPosition(String value);
+
+  String get clockStyle; // 'elegant', 'bold', 'mono', 'minimal'
+  set clockStyle(String value);
+
+  String get clockTextColor; // 'white', 'black', 'amber', 'cyan'
+  set clockTextColor(String value);
+
+  String get clockLayout; // 'stacked' (vertical) or 'inline' (one line)
+  set clockLayout(String value);
 
   bool get clockUse12HourFormat; // false = 24-hour (default), true = 12-hour with AM/PM
   set clockUse12HourFormat(bool value);

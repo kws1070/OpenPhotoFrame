@@ -386,10 +386,34 @@ class JsonConfigService extends ConfigProvider {
   
   @override
   String get clockPosition => _config['clock_position'] ?? 'bottomRight';
-  
+
   @override
   set clockPosition(String value) {
     _config['clock_position'] = value;
+  }
+
+  @override
+  String get clockStyle => _config['clock_style'] ?? 'elegant';
+
+  @override
+  set clockStyle(String value) {
+    _config['clock_style'] = value;
+  }
+
+  @override
+  String get clockTextColor => _config['clock_text_color'] ?? 'white';
+
+  @override
+  set clockTextColor(String value) {
+    _config['clock_text_color'] = value;
+  }
+
+  @override
+  String get clockLayout => _config['clock_layout'] ?? 'stacked';
+
+  @override
+  set clockLayout(String value) {
+    _config['clock_layout'] = value;
   }
 
   @override

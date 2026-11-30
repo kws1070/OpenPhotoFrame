@@ -729,10 +729,13 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
           if (config.showClock)
             ClockOverlay(
               key: ValueKey(
-                'clock_${config.clockSize}_${config.clockPosition}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
+                'clock_${config.clockSize}_${config.clockPosition}_${config.clockStyle}_${config.clockTextColor}_${config.clockLayout}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
               ),
               size: config.clockSize,
               position: config.clockPosition,
+              style: config.clockStyle,
+              textColor: config.clockTextColor,
+              layout: config.clockLayout,
               use12HourFormat: config.clockUse12HourFormat,
               showSeconds: config.clockShowSeconds,
               showDate: config.clockShowDate,

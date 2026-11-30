@@ -153,6 +153,21 @@ class MockConfigProvider extends ChangeNotifier implements ConfigProvider {
   set clockPosition(String value) {}
 
   @override
+  String get clockStyle => 'elegant';
+  @override
+  set clockStyle(String value) {}
+
+  @override
+  String get clockTextColor => 'white';
+  @override
+  set clockTextColor(String value) {}
+
+  @override
+  String get clockLayout => 'stacked';
+  @override
+  set clockLayout(String value) {}
+
+  @override
   bool get clockUse12HourFormat => false;
   @override
   set clockUse12HourFormat(bool value) {}
