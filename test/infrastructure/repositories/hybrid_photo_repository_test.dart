@@ -117,6 +117,12 @@ class FakeConfigProvider extends ChangeNotifier implements ConfigProvider {
   set clockPosition(String value) {}
 
   @override
+  bool get clockPositionRandomize => false;
+
+  @override
+  set clockPositionRandomize(bool value) {}
+
+  @override
   String get clockStyle => 'elegant';
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,6 +71,28 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
   
   // Screen size for optimized image loading
   Size? _screenSize;
+
+  // Burn-in prevention: when enabled, overrides the configured clock
+  // position with a random corner on every photo change.
+  static const _burnInCorners = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
+  final _burnInRandom = math.Random();
+  String? _randomClockPosition;
+
+  String _pickRandomCorner(String? excluding) {
+    if (_burnInCorners.length <= 1) return _burnInCorners.first;
+    String candidate;
+    do {
+      candidate = _burnInCorners[_burnInRandom.nextInt(_burnInCorners.length)];
+    } while (candidate == excluding);
+    return candidate;
+  }
+
+  /// The clock position actually used for display: the randomized corner
+  /// (burn-in prevention) when enabled, otherwise the configured position.
+  String _effectiveClockPosition(ConfigProvider config) {
+    if (!config.clockPositionRandomize) return config.clockPosition;
+    return _randomClockPosition ??= _pickRandomCorner(null);
+  }
 
   // Display schedule
   StreamSubscription? _scheduleSubscription;
@@ -514,6 +537,9 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
       _isLoading = false;
       _currentPhoto = photo;
       _slides.add(newItem);
+      if (config.clockPositionRandomize) {
+        _randomClockPosition = _pickRandomCorner(_randomClockPosition);
+      }
     });
 
     // Start animation
@@ -729,10 +755,10 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
           if (config.showClock)
             ClockOverlay(
               key: ValueKey(
-                'clock_${config.clockSize}_${config.clockPosition}_${config.clockStyle}_${config.clockTextColor}_${config.clockLayout}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
+                'clock_${config.clockSize}_${_effectiveClockPosition(config)}_${config.clockStyle}_${config.clockTextColor}_${config.clockLayout}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
               ),
               size: config.clockSize,
-              position: config.clockPosition,
+              position: _effectiveClockPosition(config),
               style: config.clockStyle,
               textColor: config.clockTextColor,
               layout: config.clockLayout,

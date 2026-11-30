@@ -65,6 +65,12 @@ abstract class ConfigProvider extends ChangeNotifier {
   String get clockPosition;
   set clockPosition(String value);
 
+  // Burn-in prevention: when true, the clock jumps to a random corner
+  // (topLeft/topRight/bottomLeft/bottomRight) on every photo change,
+  // ignoring clockPosition.
+  bool get clockPositionRandomize;
+  set clockPositionRandomize(bool value);
+
   String get clockStyle; // 'elegant', 'bold', 'mono', 'minimal'
   set clockStyle(String value);
 

@@ -393,6 +393,14 @@ class JsonConfigService extends ConfigProvider {
   }
 
   @override
+  bool get clockPositionRandomize => _config['clock_position_randomize'] ?? false;
+
+  @override
+  set clockPositionRandomize(bool value) {
+    _config['clock_position_randomize'] = value;
+  }
+
+  @override
   String get clockStyle => _config['clock_style'] ?? 'elegant';
 
   @override

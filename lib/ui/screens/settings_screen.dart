@@ -67,6 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late bool _showClock;
   late String _clockSize;
   late String _clockPosition;
+  late bool _clockPositionRandomize;
   late String _clockStyle;
   late String _clockTextColor;
   late String _clockLayout;
@@ -176,6 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _showClock = config.showClock;
     _clockSize = config.clockSize;
     _clockPosition = config.clockPosition;
+    _clockPositionRandomize = config.clockPositionRandomize;
     _clockStyle = config.clockStyle;
     _clockTextColor = config.clockTextColor;
     _clockLayout = config.clockLayout;
@@ -382,6 +384,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.showClock = _showClock;
     config.clockSize = _clockSize;
     config.clockPosition = _clockPosition;
+    config.clockPositionRandomize = _clockPositionRandomize;
     config.clockStyle = _clockStyle;
     config.clockTextColor = _clockTextColor;
     config.clockLayout = _clockLayout;
@@ -548,6 +551,17 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             _buildClockSizeSelector(),
             const SizedBox(height: 8),
             _buildClockPositionSelector(),
+
+            SwitchListTile(
+              dense: true,
+              title: const Text('번인 방지 (위치 무작위 변경)'),
+              subtitle: const Text('사진이 바뀔 때마다 시계 위치를 4개 모서리 중 무작위로 바꿉니다 (위 위치 설정 대신 사용)'),
+              value: _clockPositionRandomize,
+              onChanged: (value) {
+                setState(() => _clockPositionRandomize = value);
+              },
+            ),
+
             const SizedBox(height: 16),
             _buildClockStyleSelector(),
             const SizedBox(height: 16),
