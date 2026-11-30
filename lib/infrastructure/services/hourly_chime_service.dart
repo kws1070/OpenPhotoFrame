@@ -20,6 +20,7 @@ class HourlyChimeService {
   final ConfigProvider _config;
   final _log = Logger('HourlyChimeService');
   final _player = AudioPlayer();
+  bool _lowLatencyModeSet = false;
 
   Timer? _timer;
   DateTime? _lastChimeMark;
@@ -59,6 +60,21 @@ class HourlyChimeService {
 
   Future<void> _playChime() async {
     try {
+      if (!_lowLatencyModeSet) {
+        // On some embedded/locked-down devices (e.g. the Xiaomi Mi Smart
+        // Clock this app targets), the default media-player playback path
+        // routes through the vendor's audio post-processing chain (loudness/
+        // DRC/EQ), which on at least one such device hung the entire system
+        // and forced a hardware reboot the first time it was exercised by a
+        // third-party app. PlayerMode.lowLatency uses SoundPool under the
+        // hood, which takes the simpler/fast native-sample-rate output path
+        // and skips that heavy processing chain - this is also why the
+        // bundled chime WAVs are 48kHz (the device's logs showed its fast
+        // path requires 48000 Hz and falls back to the heavy path at
+        // 44100 Hz).
+        await _player.setPlayerMode(PlayerMode.lowLatency);
+        _lowLatencyModeSet = true;
+      }
       await _player.stop();
       await _player.setVolume(_config.hourlyChimeVolume.clamp(0.0, 1.0));
       final asset =
