@@ -1,5 +1,6 @@
 package io.github.micw.openphotoframe
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
@@ -8,6 +9,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -117,7 +121,10 @@ class UpdaterHandler(private val context: Context) {
                             Log.w(TAG, "Pending user action but no confirm intent")
                         }
                     }
-                    PackageInstaller.STATUS_SUCCESS -> Log.i(TAG, "Update installed successfully")
+                    PackageInstaller.STATUS_SUCCESS -> {
+                        Log.i(TAG, "Update installed successfully - restarting app")
+                        scheduleRestartAndKill()
+                    }
                     else -> Log.w(
                         TAG,
                         "Install status=$status msg=${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"
@@ -133,5 +140,49 @@ class UpdaterHandler(private val context: Context) {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             context.registerReceiver(receiver, filter)
         }
+    }
+
+    /**
+     * After a successful install, the currently-running process still has the
+     * OLD code loaded in memory (installing an APK does not by itself restart
+     * a running app), so the update appears to "do nothing" until the app is
+     * manually force-stopped and reopened. To make the update actually take
+     * effect, we schedule a relaunch via AlarmManager (so it fires even after
+     * our process is gone) and then kill our own process - when the alarm
+     * fires a moment later, Android starts a brand new process, which loads
+     * the newly installed APK.
+     */
+    private fun scheduleRestartAndKill() {
+        try {
+            val relaunch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            if (relaunch == null) {
+                Log.w(TAG, "No launch intent found for self-restart; app will use the new code on next manual launch")
+                return
+            }
+            relaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val pending = PendingIntent.getActivity(context, 0, relaunch, flags)
+
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            // A plain (inexact) alarm needs no extra permission and a second
+            // or two of delay is irrelevant here - we just need it to fire
+            // after our process has already been killed below.
+            alarmManager.set(AlarmManager.RTC, System.currentTimeMillis() + 1500, pending)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to schedule self-restart", e)
+            return
+        }
+
+        // Give the alarm a brief moment to be registered with the system
+        // before we tear down this process.
+        Handler(Looper.getMainLooper()).postDelayed({
+            Log.i(TAG, "Killing process so the scheduled restart loads the updated app")
+            Process.killProcess(Process.myPid())
+        }, 300)
     }
 }
