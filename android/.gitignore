@@ -12,3 +12,9 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Exception: this is a fixed, low-value DEBUG-only signing key checked into
+# the repo on purpose, so every build (local or CI) signs debug/dev APKs
+# identically and self-updates can install over each other. It is not a
+# release signing key and holds no real secret.
+!app/ci-debug.keystore

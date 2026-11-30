@@ -47,6 +47,23 @@ android {
     }
 
     signingConfigs {
+        // Override the auto-created "debug" config. By default AGP signs debug
+        // builds with ~/.android/debug.keystore, which is freshly generated
+        // (with a random key) on every machine - including every GitHub
+        // Actions runner, since nothing caches it between runs. That meant
+        // every CI-built dev APK had a DIFFERENT signing certificate than the
+        // last one, so Android refused to install the "update" over the
+        // already-installed app (silently, since the installer just reports
+        // a failure status that the app doesn't surface to the user). Using
+        // this checked-in, fixed keystore instead makes every build - local
+        // or CI - share the same signing key, so self-updates can actually
+        // install.
+        getByName("debug") {
+            storeFile = file("ci-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             keyAlias = keystoreProperties["keyAlias"] as String?
             keyPassword = keystoreProperties["keyPassword"] as String?
