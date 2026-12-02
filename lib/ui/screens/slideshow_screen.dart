@@ -20,6 +20,7 @@ import '../widgets/photo_slide.dart';
 import '../widgets/clock_overlay.dart';
 import '../widgets/photo_info_overlay.dart';
 import '../../infrastructure/services/json_config_service.dart';
+import '../dialogs/whats_new_dialog.dart';
 import 'settings_screen.dart';
 
 final _log = Logger('SlideshowScreen');
@@ -123,8 +124,26 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
       _initService();
       _initKeepAliveService();
       _showStartupConfigNoticeIfNeeded();
+      _showWhatsNewIfPending();
       // Schedule init is now handled reactively in build() via _updateDisplaySchedule()
     });
+  }
+
+  /// If an update was installed since the app last ran (see
+  /// UpdateService.downloadAndInstall), shows a one-time "what's new" dialog
+  /// with what changed, then clears the pending flag so it never shows twice.
+  void _showWhatsNewIfPending() {
+    if (!mounted) return;
+    final config = context.read<ConfigProvider>();
+    final version = config.pendingUpdateVersion;
+    if (version == null) return;
+    final changelog = config.pendingUpdateChangelog;
+    // Clear immediately (before the dialog is even shown) so a crash or a
+    // dismissed-without-reading dialog can't leave this popping up forever.
+    config.pendingUpdateVersion = null;
+    config.pendingUpdateChangelog = null;
+    unawaited(config.save());
+    showWhatsNewDialog(context, version: version, changelog: changelog);
   }
 
   void _showStartupConfigNoticeIfNeeded() {

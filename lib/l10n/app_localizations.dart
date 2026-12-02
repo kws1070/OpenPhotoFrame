@@ -838,6 +838,36 @@ abstract class AppLocalizations {
   /// **'You\'re up to date.'**
   String get autoUpdateUpToDate;
 
+  /// No description provided for @autoUpdateCurrentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Current version: {version}'**
+  String autoUpdateCurrentVersion(String version);
+
+  /// No description provided for @whatsNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update installed'**
+  String get whatsNewTitle;
+
+  /// No description provided for @whatsNewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated to version {version}.'**
+  String whatsNewMessage(String version);
+
+  /// No description provided for @whatsNewNoChangelog.
+  ///
+  /// In en, this message translates to:
+  /// **'No changelog available for this update.'**
+  String get whatsNewNoChangelog;
+
+  /// No description provided for @whatsNewClose.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get whatsNewClose;
+
   /// No description provided for @updateAvailableTitle.
   ///
   /// In en, this message translates to:

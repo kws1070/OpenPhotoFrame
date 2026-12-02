@@ -53,6 +53,16 @@ abstract class ConfigProvider extends ChangeNotifier {
   DateTime? get autoUpdateLastCheck; // Timestamp of last update check
   set autoUpdateLastCheck(DateTime? value);
 
+  // Set right before installing an update, so the "what's new" dialog can be
+  // shown once on the next app start (after the install/reboot), even though
+  // the process that downloaded the update is gone by then. Null when there
+  // is nothing pending to show.
+  String? get pendingUpdateVersion;
+  set pendingUpdateVersion(String? value);
+
+  String? get pendingUpdateChangelog;
+  set pendingUpdateChangelog(String? value);
+
   // Clock display settings
   bool get showClock; // Show clock overlay
   set showClock(bool value);

@@ -197,6 +197,25 @@
   "autoUpdatePromptNote": "Wenn ein Update verfügbar ist, wirst du vor der Installation gefragt.",
   "autoUpdateCheckNow": "Jetzt prüfen",
   "autoUpdateUpToDate": "Du bist auf dem neuesten Stand.",
+  "autoUpdateCurrentVersion": "Aktuelle Version: {version}",
+  "@autoUpdateCurrentVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsNewTitle": "Update installiert",
+  "whatsNewMessage": "Auf Version {version} aktualisiert.",
+  "@whatsNewMessage": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsNewNoChangelog": "Keine Änderungsnotizen für dieses Update verfügbar.",
+  "whatsNewClose": "OK",
   "updateAvailableTitle": "Update verfügbar",
   "updateAvailableMessage": "Version {version} ist verfügbar. Jetzt herunterladen und installieren?",
   "@updateAvailableMessage": {

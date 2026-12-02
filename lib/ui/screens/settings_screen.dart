@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import '../../l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -322,8 +321,11 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   Future<void> _loadAppVersion() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    final version = packageInfo.version.trim();
+    // Includes the dev build number (e.g. "1.12.1 (dev-0091)") when this
+    // build was compiled with one embedded, since the plain pubspec version
+    // alone doesn't change between continuous dev-latest builds and so can't
+    // tell the user whether they're actually up to date.
+    final version = await UpdateService.currentVersionLabel();
 
     if (mounted) {
       setState(() {
@@ -972,6 +974,26 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Row(
+            children: [
+              Icon(
+                Icons.verified_outlined,
+                size: 18,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                l10n.autoUpdateCurrentVersion(_appVersion.isEmpty ? '...' : _appVersion),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+              ),
+            ],
+          ),
+        ),
         SwitchListTile(
           title: Text(l10n.autoUpdateTitle),
           subtitle: Text(l10n.autoUpdateSubtitle),

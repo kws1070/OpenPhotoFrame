@@ -136,6 +136,14 @@ class MockConfigProvider extends ChangeNotifier implements ConfigProvider {
   DateTime? get autoUpdateLastCheck => null;
   @override
   set autoUpdateLastCheck(DateTime? value) {}
+  @override
+  String? get pendingUpdateVersion => null;
+  @override
+  set pendingUpdateVersion(String? value) {}
+  @override
+  String? get pendingUpdateChangelog => null;
+  @override
+  set pendingUpdateChangelog(String? value) {}
 
   @override
   bool get showClock => false;

@@ -64,12 +64,15 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     defaultValue: 0,
   );
 
-  /// Periodic fallback interval while the app keeps running.
-  static const _checkInterval = Duration(hours: 8);
+  /// Periodic fallback interval while the app keeps running. Checking once a
+  /// day is plenty for a continuous dev-build feed - the point is to not
+  /// require the user to open Settings and tap "check now" themselves.
+  static const _checkInterval = Duration(hours: 24);
 
   /// Minimum gap between opportunistic checks (app start / resume) so frequent
-  /// restarts or wake-ups don't hammer GitHub.
-  static const _minCheckGap = Duration(hours: 4);
+  /// restarts or wake-ups don't hammer GitHub, and so a resume shortly after
+  /// the daily periodic check doesn't immediately check again.
+  static const _minCheckGap = Duration(hours: 20);
 
   final ConfigProvider _config;
   final Dio _dio;
@@ -295,6 +298,15 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       );
       _downloadProgress = null;
       notifyListeners();
+
+      // Save what's changing BEFORE triggering the install: once the install
+      // succeeds the app (and, if the device reboots, the whole process
+      // list) is torn down, so this is the only chance to persist it for the
+      // "what's new" dialog to read back on the next app start.
+      _config.pendingUpdateVersion = info.version;
+      _config.pendingUpdateChangelog = _extractChangelog(info.releaseNotes);
+      await _config.save();
+
       return await NativeUpdaterService.installApk(file.path);
     } catch (e, st) {
       _log.warning('Download/install failed', e, st);
@@ -304,5 +316,36 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       _downloadProgress = null;
       notifyListeners();
     }
+  }
+
+  /// Pulls the human-readable "what's new" line out of the dev-latest
+  /// release body (see build-apk.yml), which looks like:
+  ///   Latest development build from master branch.
+  ///
+  ///   **What's new:** <commit subject>
+  ///
+  ///   Commit: <sha>
+  ///   Built: <timestamp>
+  /// Falls back to the raw body (or null) if that line isn't found, e.g. for
+  /// an older release created before this format existed.
+  static String? _extractChangelog(String? body) {
+    if (body == null) return null;
+    final match = RegExp(r"\*\*What's new:\*\*\s*(.+)").firstMatch(body);
+    final extracted = match?.group(1)?.trim();
+    if (extracted != null && extracted.isNotEmpty) return extracted;
+    return body.trim().isEmpty ? null : body.trim();
+  }
+
+  /// Human-readable label for the build actually running right now, e.g.
+  /// "1.12.1 (dev-0091)". The dev build number is the part that matters day
+  /// to day - the pubspec version alone doesn't change between continuous
+  /// dev-latest builds, so showing only that would make every build look
+  /// identical.
+  static Future<String> currentVersionLabel() async {
+    final pkg = await PackageInfo.fromPlatform();
+    if (_buildCommitCount > 0) {
+      return '${pkg.version} (dev-${_buildCommitCount.toString().padLeft(4, '0')})';
+    }
+    return pkg.version;
   }
 }

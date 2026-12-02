@@ -367,6 +367,30 @@ class JsonConfigService extends ConfigProvider {
     }
   }
 
+  @override
+  String? get pendingUpdateVersion => _config['pending_update_version'];
+
+  @override
+  set pendingUpdateVersion(String? value) {
+    if (value == null) {
+      _config.remove('pending_update_version');
+    } else {
+      _config['pending_update_version'] = value;
+    }
+  }
+
+  @override
+  String? get pendingUpdateChangelog => _config['pending_update_changelog'];
+
+  @override
+  set pendingUpdateChangelog(String? value) {
+    if (value == null) {
+      _config.remove('pending_update_changelog');
+    } else {
+      _config['pending_update_changelog'] = value;
+    }
+  }
+
   // Clock display settings
   @override
   bool get showClock => _config['show_clock'] ?? true;

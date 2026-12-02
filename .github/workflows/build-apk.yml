@@ -166,7 +166,18 @@ jobs:
             // Find all APK files matching the pattern
             const allFiles = fs.readdirSync(apkDir);
             const apkFiles = allFiles.filter(f => f.startsWith('OpenPhotoFrame-') && f.endsWith('.apk'));
-            
+
+            // Subject line of the commit that triggered this build, so the
+            // app can show the user an actual "what's new" after it installs
+            // (instead of just a commit hash). Falls back gracefully if this
+            // run wasn't triggered by a push with a head_commit (e.g. a
+            // manual workflow_dispatch run).
+            const commitMessage = (context.payload.head_commit && context.payload.head_commit.message) || '';
+            const commitSubject = commitMessage.split('\n')[0].trim();
+            const releaseBody = `Latest development build from master branch.\n\n` +
+              (commitSubject ? `**What's new:** ${commitSubject}\n\n` : '') +
+              `Commit: ${context.sha}\nBuilt: ${new Date().toISOString()}\n\n⚠️ This is an unstable development build. Use at your own risk.`;
+
             // Try to get existing release
             let release;
             try {
@@ -175,7 +186,7 @@ jobs:
                 repo: context.repo.repo,
                 tag: 'dev-latest'
               });
-              
+
               // Delete existing assets
               for (const asset of release.data.assets) {
                 await github.rest.repos.deleteReleaseAsset({
@@ -184,15 +195,15 @@ jobs:
                   asset_id: asset.id
                 });
               }
-              
+
               // Update release body
               await github.rest.repos.updateRelease({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 release_id: release.data.id,
-                body: `Latest development build from master branch.\n\nCommit: ${context.sha}\nBuilt: ${new Date().toISOString()}\n\n⚠️ This is an unstable development build. Use at your own risk.`
+                body: releaseBody
               });
-              
+
               release = release.data;
             } catch (e) {
               // Create new release
@@ -202,7 +213,7 @@ jobs:
                 tag_name: 'dev-latest',
                 target_commitish: context.sha,
                 name: 'Development Build (Latest)',
-                body: `Latest development build from master branch.\n\nCommit: ${context.sha}\nBuilt: ${new Date().toISOString()}\n\n⚠️ This is an unstable development build. Use at your own risk.`,
+                body: releaseBody,
                 prerelease: true
               });
               release = newRelease.data;

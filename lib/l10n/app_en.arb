@@ -204,6 +204,25 @@
   "autoUpdatePromptNote": "When an update is available, you'll be asked before it is installed.",
   "autoUpdateCheckNow": "Check now",
   "autoUpdateUpToDate": "You're up to date.",
+  "autoUpdateCurrentVersion": "Current version: {version}",
+  "@autoUpdateCurrentVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsNewTitle": "Update installed",
+  "whatsNewMessage": "Updated to version {version}.",
+  "@whatsNewMessage": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsNewNoChangelog": "No changelog available for this update.",
+  "whatsNewClose": "OK",
   "updateAvailableTitle": "Update available",
   "updateAvailableMessage": "Version {version} is available. Download and install it now?",
   "@updateAvailableMessage": {

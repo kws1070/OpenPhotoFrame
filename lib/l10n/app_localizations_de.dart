@@ -439,6 +439,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get autoUpdateUpToDate => 'Du bist auf dem neuesten Stand.';
 
   @override
+  String autoUpdateCurrentVersion(String version) {
+    return 'Aktuelle Version: $version';
+  }
+
+  @override
+  String get whatsNewTitle => 'Update installiert';
+
+  @override
+  String whatsNewMessage(String version) {
+    return 'Auf Version $version aktualisiert.';
+  }
+
+  @override
+  String get whatsNewNoChangelog => 'Keine Änderungsnotizen für dieses Update verfügbar.';
+
+  @override
+  String get whatsNewClose => 'OK';
+
+  @override
   String get updateAvailableTitle => 'Update verfügbar';
 
   @override

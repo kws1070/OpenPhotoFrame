@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -34,6 +35,14 @@ class UpdaterHandler(private val context: Context) {
 
     private val devicePolicyManager: DevicePolicyManager by lazy {
         context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    }
+
+    // Same admin receiver used for Device Owner / Device Admin elsewhere
+    // (ScreenControlHandler) - this app is provisioned as its own device
+    // owner via this component, which is also what DevicePolicyManager.reboot()
+    // requires as its admin argument.
+    private val adminComponent: ComponentName by lazy {
+        ComponentName(context, ScreenAdminReceiver::class.java)
     }
 
     private var statusReceiverRegistered = false
@@ -146,13 +155,26 @@ class UpdaterHandler(private val context: Context) {
      * After a successful install, the currently-running process still has the
      * OLD code loaded in memory (installing an APK does not by itself restart
      * a running app), so the update appears to "do nothing" until the app is
-     * manually force-stopped and reopened. To make the update actually take
-     * effect, we schedule a relaunch via AlarmManager (so it fires even after
-     * our process is gone) and then kill our own process - when the alarm
-     * fires a moment later, Android starts a brand new process, which loads
-     * the newly installed APK.
+     * manually force-stopped and reopened. As Device Owner, a full device
+     * reboot is the cleanest way to make the update take effect (also
+     * clearing out anything else holding onto the old build), so that's
+     * preferred when available; otherwise we fall back to scheduling a
+     * relaunch via AlarmManager (so it fires even after our process is gone)
+     * and killing our own process - when the alarm fires a moment later,
+     * Android starts a brand new process, which loads the newly installed
+     * APK.
      */
     private fun scheduleRestartAndKill() {
+        if (isDeviceOwner()) {
+            try {
+                Log.i(TAG, "Device owner - rebooting so the update takes effect cleanly")
+                devicePolicyManager.reboot(adminComponent)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "DevicePolicyManager.reboot() failed, falling back to app-only restart", e)
+            }
+        }
+
         try {
             val relaunch = context.packageManager.getLaunchIntentForPackage(context.packageName)
             if (relaunch == null) {

@@ -435,6 +435,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoUpdateUpToDate => 'You\'re up to date.';
 
   @override
+  String autoUpdateCurrentVersion(String version) {
+    return 'Current version: $version';
+  }
+
+  @override
+  String get whatsNewTitle => 'Update installed';
+
+  @override
+  String whatsNewMessage(String version) {
+    return 'Updated to version $version.';
+  }
+
+  @override
+  String get whatsNewNoChangelog => 'No changelog available for this update.';
+
+  @override
+  String get whatsNewClose => 'OK';
+
+  @override
   String get updateAvailableTitle => 'Update available';
 
   @override

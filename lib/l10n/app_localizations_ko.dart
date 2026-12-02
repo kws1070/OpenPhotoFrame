@@ -427,6 +427,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoUpdateUpToDate => '최신 버전입니다.';
 
   @override
+  String autoUpdateCurrentVersion(String version) {
+    return '현재 버전: $version';
+  }
+
+  @override
+  String get whatsNewTitle => '업데이트 적용됨';
+
+  @override
+  String whatsNewMessage(String version) {
+    return '버전 $version(으)로 업데이트되었습니다.';
+  }
+
+  @override
+  String get whatsNewNoChangelog => '이번 업데이트에 대한 변경 내용이 제공되지 않았습니다.';
+
+  @override
+  String get whatsNewClose => '확인';
+
+  @override
   String get updateAvailableTitle => '업데이트 가능';
 
   @override
