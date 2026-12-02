@@ -391,19 +391,43 @@ class _ClockOverlayState extends State<ClockOverlay> {
 
   Widget _buildDateText() => Text(_dateString, style: _secondaryStyle);
 
+  // The date, with the weather (icon + temperature) riding along right next
+  // to it on the same line, instead of the weather taking a whole separate
+  // line of its own - so there's no line spent on nothing but an icon and a
+  // couple of digits. Falls back to plain date text when weather isn't
+  // available.
+  Widget _buildDateRow() {
+    final weatherText = _weatherString;
+    final dateText = _buildDateText();
+    if (weatherText == null) return dateText;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        dateText,
+        const SizedBox(width: 8),
+        Text(weatherText, style: _secondaryStyle),
+      ],
+    );
+  }
+
   Widget _buildStacked({bool reverse = false}) {
     final weatherText = _weatherString;
-    final dateWidget = widget.showDate
+    final hasDate = widget.showDate;
+    final dateWidget = hasDate
         ? Padding(
             padding: EdgeInsets.only(
               bottom: reverse ? 0 : 2,
               top: reverse ? 4 : 0,
             ),
-            child: _buildDateText(),
+            child: _buildDateRow(),
           )
         : null;
     final timeWidget = Text(_timeString, style: _primaryStyle);
-    final weatherWidget = weatherText != null
+    // Weather only gets its own line when there's no date line for it to
+    // ride along with.
+    final weatherWidget = (!hasDate && weatherText != null)
         ? Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(weatherText, style: _secondaryStyle),
@@ -429,6 +453,7 @@ class _ClockOverlayState extends State<ClockOverlay> {
 
   Widget _buildInline({bool compact = false}) {
     final weatherText = _weatherString;
+    final hasDate = widget.showDate;
     final separator = compact
         ? const SizedBox(width: 10)
         : Padding(
@@ -440,12 +465,14 @@ class _ClockOverlayState extends State<ClockOverlay> {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        if (widget.showDate) ...[
-          _buildDateText(),
+        if (hasDate) ...[
+          _buildDateRow(),
           separator,
         ],
         Text(_timeString, style: _primaryStyle),
-        if (weatherText != null) ...[
+        // Only trails after the time when there's no date for it to sit
+        // next to instead.
+        if (!hasDate && weatherText != null) ...[
           separator,
           Text(weatherText, style: _secondaryStyle),
         ],
