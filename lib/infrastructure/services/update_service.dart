@@ -285,6 +285,14 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final dir = await getTemporaryDirectory();
+      // Every build has a distinct, commit-numbered asset filename (see
+      // _parseCommitCount below), so without this, each day's download would
+      // land next to every previous day's and never get cleaned up - on a
+      // device with limited storage that adds up fast. Clear out anything
+      // left over from a previous run (e.g. one that crashed or was killed
+      // before reaching the cleanup below) before starting a new download.
+      await _deleteLeftoverDownloadedApks(dir);
+
       final file = File('${dir.path}/${info.assetName}');
       await _dio.download(
         info.downloadUrl,
@@ -307,7 +315,16 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       _config.pendingUpdateChangelog = _extractChangelog(info.releaseNotes);
       await _config.save();
 
-      return await NativeUpdaterService.installApk(file.path);
+      final installInitiated = await NativeUpdaterService.installApk(file.path);
+
+      // installApk() only returns after the APK's bytes have already been
+      // copied into the PackageInstaller session and fsynced (see
+      // UpdaterHandler.kt), so our downloaded copy is safe to delete here
+      // regardless of whether the install itself goes on to succeed - it's
+      // no longer needed either way.
+      await _deleteIfExists(file);
+
+      return installInitiated;
     } catch (e, st) {
       _log.warning('Download/install failed', e, st);
       return false;
@@ -334,6 +351,36 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     final extracted = match?.group(1)?.trim();
     if (extracted != null && extracted.isNotEmpty) return extracted;
     return body.trim().isEmpty ? null : body.trim();
+  }
+
+  /// Best-effort delete; a missing or locked file is not worth failing the
+  /// whole update over.
+  Future<void> _deleteIfExists(File file) async {
+    try {
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (e, st) {
+      _log.warning('Failed to delete downloaded APK ${file.path}', e, st);
+    }
+  }
+
+  /// Removes any previously-downloaded update APKs still sitting in [dir].
+  /// Every build has a distinct, commit-numbered filename (OpenPhotoFrame
+  /// -dev-NNNN-...apk), so these never get overwritten by a later download -
+  /// only an explicit cleanup like this one removes them.
+  Future<void> _deleteLeftoverDownloadedApks(Directory dir) async {
+    try {
+      await for (final entity in dir.list()) {
+        if (entity is File &&
+            entity.path.toLowerCase().endsWith('.apk') &&
+            entity.uri.pathSegments.last.startsWith('OpenPhotoFrame')) {
+          await _deleteIfExists(entity);
+        }
+      }
+    } catch (e, st) {
+      _log.warning('Failed to scan for leftover downloaded APKs', e, st);
+    }
   }
 
   /// Human-readable label for the build actually running right now, e.g.
