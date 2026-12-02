@@ -88,6 +88,16 @@ class UpdaterHandler(private val context: Context) {
             val params = PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL
             )
+            // As of Android 12 (API 31), a device owner's own PackageInstaller
+            // session still shows the system install-confirmation screen
+            // unless this is explicitly opted out of - being device owner is
+            // no longer enough by itself. Without this, a silent/unattended
+            // update sits waiting at that confirmation screen forever on a
+            // kiosk device with no one to tap it, which looks exactly like
+            // "the update process runs but never actually takes effect".
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDeviceOwner()) {
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
             val sessionId = installer.createSession(params)
             installer.openSession(sessionId).use { session ->
                 session.openWrite("package", 0, apk.length()).use { out ->
