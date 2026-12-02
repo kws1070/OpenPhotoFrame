@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../infrastructure/services/weather_service.dart';
 
 /// A beautiful clock overlay widget with customizable size, position, visual
-/// style, color, and layout, optionally showing seconds, the date, a
-/// background card, and the current weather underneath the time.
+/// style, color, font, layout, and date format, optionally showing seconds,
+/// the date (static or periodically fading so it never permanently covers
+/// the photo), a background card, and the current weather underneath the
+/// time.
 class ClockOverlay extends StatefulWidget {
   final String size; // 'small', 'medium', 'large'
 
@@ -21,13 +24,34 @@ class ClockOverlay extends StatefulWidget {
   /// One of: 'white', 'black', 'amber', 'cyan'.
   final String textColor;
 
-  /// 'stacked' (date/time/weather on separate lines) or 'inline' (all on
-  /// one line, separated by dots).
+  /// 'stacked' (date/time/weather on separate lines), 'inline' (all on one
+  /// line, separated by dots), 'stackedReverse' (time first, then date and
+  /// weather below it), or 'compact' (like inline but tighter, with no dot
+  /// separators and smaller secondary text).
   final String layout;
 
   final bool use12HourFormat;
   final bool showSeconds;
   final bool showDate;
+
+  /// One of: 'weekday_words_en' (e.g. "Wed, Dec 2, 2026"), 'korean_full'
+  /// (e.g. "2026년 12월 2일 (수)"), 'korean_short' (e.g. "12월 2일 (수)"),
+  /// 'numeric_dot' (e.g. "2026.12.02"), 'numeric_dash' (e.g. "2026-12-02"),
+  /// or 'month_word_numeric' (month as a word, year/day as numbers, e.g.
+  /// "Dec 2, 2026").
+  final String dateFormat;
+
+  /// When true (and [showDate] is true), the date fades in and out on a
+  /// cycle instead of staying permanently visible, so it never continuously
+  /// covers part of the underlying photo.
+  final bool dateFadeEnabled;
+
+  /// 'system' (platform/style default) or a Google Fonts family name such as
+  /// 'notoSansKr', 'blackHanSans', 'nanumGothic', 'nanumMyeongjo',
+  /// 'gothicA1', 'doHyeon', 'ibmPlexSansKr', 'poppins', 'robotoMono',
+  /// 'playfairDisplay', 'bebasNeue'.
+  final String font;
+
   final bool showBackground;
   final bool showWeather;
   final double? weatherLatitude;
@@ -44,6 +68,9 @@ class ClockOverlay extends StatefulWidget {
     this.use12HourFormat = false,
     this.showSeconds = false,
     this.showDate = false,
+    this.dateFormat = 'weekday_words_en',
+    this.dateFadeEnabled = false,
+    this.font = 'system',
     this.showBackground = false,
     this.showWeather = false,
     this.weatherLatitude,
@@ -57,6 +84,12 @@ class ClockOverlay extends StatefulWidget {
 
 class _ClockOverlayState extends State<ClockOverlay> {
   static const _weatherRefreshInterval = Duration(minutes: 30);
+
+  // How long the date stays visible / hidden in one fade cycle when
+  // dateFadeEnabled is on, and how long the fade transition itself takes.
+  static const _dateFadeVisibleDuration = Duration(seconds: 12);
+  static const _dateFadeHiddenDuration = Duration(seconds: 8);
+  static const _dateFadeTransitionDuration = Duration(milliseconds: 1500);
 
   static const Map<String, Color> _colorPalette = {
     'white': Colors.white,
@@ -77,10 +110,18 @@ class _ClockOverlayState extends State<ClockOverlay> {
     'bottomRight': Alignment.bottomRight,
   };
 
+  static const List<String> _koreanWeekdays = ['월', '화', '수', '목', '금', '토', '일'];
+  static const List<String> _englishMonthsShort = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
   late Timer _clockTimer;
   Timer? _weatherTimer;
+  Timer? _dateFadeTimer;
   DateTime _now = DateTime.now();
   WeatherReading? _weather;
+  bool _dateVisible = true;
 
   @override
   void initState() {
@@ -91,6 +132,7 @@ class _ClockOverlayState extends State<ClockOverlay> {
       setState(() => _now = DateTime.now());
     });
     _setupWeather();
+    _setupDateFade();
   }
 
   @override
@@ -101,6 +143,10 @@ class _ClockOverlayState extends State<ClockOverlay> {
         oldWidget.weatherLongitude != widget.weatherLongitude ||
         oldWidget.weatherUnit != widget.weatherUnit) {
       _setupWeather();
+    }
+    if (oldWidget.showDate != widget.showDate ||
+        oldWidget.dateFadeEnabled != widget.dateFadeEnabled) {
+      _setupDateFade();
     }
   }
 
@@ -131,10 +177,32 @@ class _ClockOverlayState extends State<ClockOverlay> {
     }
   }
 
+  void _setupDateFade() {
+    _dateFadeTimer?.cancel();
+    _dateFadeTimer = null;
+    if (!widget.showDate || !widget.dateFadeEnabled) {
+      setState(() => _dateVisible = true);
+      return;
+    }
+    setState(() => _dateVisible = true);
+    _scheduleNextDateFadeFlip(_dateFadeVisibleDuration);
+  }
+
+  void _scheduleNextDateFadeFlip(Duration delay) {
+    _dateFadeTimer = Timer(delay, () {
+      if (!mounted) return;
+      setState(() => _dateVisible = !_dateVisible);
+      _scheduleNextDateFadeFlip(
+        _dateVisible ? _dateFadeVisibleDuration : _dateFadeHiddenDuration,
+      );
+    });
+  }
+
   @override
   void dispose() {
     _clockTimer.cancel();
     _weatherTimer?.cancel();
+    _dateFadeTimer?.cancel();
     super.dispose();
   }
 
@@ -150,7 +218,8 @@ class _ClockOverlayState extends State<ClockOverlay> {
     }
   }
 
-  double get _secondaryFontSize => _fontSize * 0.38;
+  double get _secondaryFontSize =>
+      _fontSize * (widget.layout == 'compact' ? 0.3 : 0.38);
 
   Color get _textColor => _colorPalette[widget.textColor] ?? Colors.white;
 
@@ -171,7 +240,10 @@ class _ClockOverlayState extends State<ClockOverlay> {
   FontWeight get _secondaryWeight =>
       widget.style == 'bold' ? FontWeight.w600 : FontWeight.w400;
 
-  String? get _fontFamily => widget.style == 'mono' ? 'monospace' : null;
+  // Only used when widget.font == 'system' and style == 'mono' - a real font
+  // selection (Roboto Mono, etc.) takes over the monospace look otherwise.
+  String? get _systemFontFamily =>
+      widget.font == 'system' && widget.style == 'mono' ? 'monospace' : null;
 
   List<FontFeature>? get _fontFeatures =>
       widget.style == 'mono' ? const [FontFeature.tabularFigures()] : null;
@@ -233,7 +305,30 @@ class _ClockOverlayState extends State<ClockOverlay> {
     return '$hour:$minute${widget.showSeconds ? ':$seconds' : ''}';
   }
 
-  String get _dateString => DateFormat.yMMMEd(_localeCode).format(_now);
+  String get _dateString {
+    final year = _now.year;
+    final month = _now.month;
+    final day = _now.day;
+    final monthPadded = month.toString().padLeft(2, '0');
+    final dayPadded = day.toString().padLeft(2, '0');
+    final koreanWeekday = _koreanWeekdays[_now.weekday - 1];
+
+    switch (widget.dateFormat) {
+      case 'korean_full':
+        return '$year년 $month월 $day일 ($koreanWeekday)';
+      case 'korean_short':
+        return '$month월 $day일 ($koreanWeekday)';
+      case 'numeric_dot':
+        return '$year.$monthPadded.$dayPadded';
+      case 'numeric_dash':
+        return '$year-$monthPadded-$dayPadded';
+      case 'month_word_numeric':
+        return '${_englishMonthsShort[month - 1]} $day, $year';
+      case 'weekday_words_en':
+      default:
+        return DateFormat.yMMMEd(_localeCode).format(_now);
+    }
+  }
 
   String? get _weatherString {
     final weather = _weather;
@@ -242,58 +337,118 @@ class _ClockOverlayState extends State<ClockOverlay> {
     return '${WeatherService.iconFor(weather.weatherCode)}  ${weather.temperature.round()}$unitSuffix';
   }
 
-  TextStyle get _primaryStyle => TextStyle(
+  // Applies the selected Google Fonts family (if any) on top of a base style,
+  // preserving its size/weight/color/shadows/etc. 'system' leaves the base
+  // style untouched.
+  TextStyle _applyFont(TextStyle base) {
+    switch (widget.font) {
+      case 'notoSansKr':
+        return GoogleFonts.notoSansKr(textStyle: base);
+      case 'blackHanSans':
+        return GoogleFonts.blackHanSans(textStyle: base);
+      case 'nanumGothic':
+        return GoogleFonts.nanumGothic(textStyle: base);
+      case 'nanumMyeongjo':
+        return GoogleFonts.nanumMyeongjo(textStyle: base);
+      case 'gothicA1':
+        return GoogleFonts.gothicA1(textStyle: base);
+      case 'doHyeon':
+        return GoogleFonts.doHyeon(textStyle: base);
+      case 'ibmPlexSansKr':
+        return GoogleFonts.ibmPlexSansKr(textStyle: base);
+      case 'poppins':
+        return GoogleFonts.poppins(textStyle: base);
+      case 'robotoMono':
+        return GoogleFonts.robotoMono(textStyle: base);
+      case 'playfairDisplay':
+        return GoogleFonts.playfairDisplay(textStyle: base);
+      case 'bebasNeue':
+        return GoogleFonts.bebasNeue(textStyle: base);
+      case 'system':
+      default:
+        return base;
+    }
+  }
+
+  TextStyle get _primaryStyle => _applyFont(TextStyle(
         fontSize: _fontSize,
         fontWeight: _primaryWeight,
-        fontFamily: _fontFamily,
+        fontFamily: _systemFontFamily,
         fontFeatures: _fontFeatures,
         letterSpacing: _letterSpacing,
         color: _textColor,
         shadows: _textShadows,
-      );
+      ));
 
-  TextStyle get _secondaryStyle => TextStyle(
+  TextStyle get _secondaryStyle => _applyFont(TextStyle(
         fontSize: _secondaryFontSize,
         fontWeight: _secondaryWeight,
-        fontFamily: _fontFamily,
+        fontFamily: _systemFontFamily,
         color: _textColor,
         shadows: _textShadows,
-      );
+      ));
 
-  Widget _buildStacked() {
-    final weatherText = _weatherString;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: _crossAxisAlignment,
-      children: [
-        if (widget.showDate)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Text(_dateString, style: _secondaryStyle),
-          ),
-        Text(_timeString, style: _primaryStyle),
-        if (weatherText != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(weatherText, style: _secondaryStyle),
-          ),
-      ],
+  Widget _buildDateText() {
+    final dateText = Text(_dateString, style: _secondaryStyle);
+    if (!widget.dateFadeEnabled) return dateText;
+    return AnimatedOpacity(
+      opacity: _dateVisible ? 1.0 : 0.0,
+      duration: _dateFadeTransitionDuration,
+      child: dateText,
     );
   }
 
-  Widget _buildInline() {
+  Widget _buildStacked({bool reverse = false}) {
     final weatherText = _weatherString;
-    final separator = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Text('·', style: _secondaryStyle),
+    final dateWidget = widget.showDate
+        ? Padding(
+            padding: EdgeInsets.only(
+              bottom: reverse ? 0 : 2,
+              top: reverse ? 4 : 0,
+            ),
+            child: _buildDateText(),
+          )
+        : null;
+    final timeWidget = Text(_timeString, style: _primaryStyle);
+    final weatherWidget = weatherText != null
+        ? Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(weatherText, style: _secondaryStyle),
+          )
+        : null;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: _crossAxisAlignment,
+      children: reverse
+          ? [
+              timeWidget,
+              if (dateWidget != null) dateWidget,
+              if (weatherWidget != null) weatherWidget,
+            ]
+          : [
+              if (dateWidget != null) dateWidget,
+              timeWidget,
+              if (weatherWidget != null) weatherWidget,
+            ],
     );
+  }
+
+  Widget _buildInline({bool compact = false}) {
+    final weatherText = _weatherString;
+    final separator = compact
+        ? const SizedBox(width: 10)
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text('·', style: _secondaryStyle),
+          );
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
         if (widget.showDate) ...[
-          Text(_dateString, style: _secondaryStyle),
+          _buildDateText(),
           separator,
         ],
         Text(_timeString, style: _primaryStyle),
@@ -307,7 +462,22 @@ class _ClockOverlayState extends State<ClockOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final content = widget.layout == 'inline' ? _buildInline() : _buildStacked();
+    final Widget content;
+    switch (widget.layout) {
+      case 'inline':
+        content = _buildInline();
+        break;
+      case 'compact':
+        content = _buildInline(compact: true);
+        break;
+      case 'stackedReverse':
+        content = _buildStacked(reverse: true);
+        break;
+      case 'stacked':
+      default:
+        content = _buildStacked();
+        break;
+    }
 
     final card = widget.showBackground
         ? Container(

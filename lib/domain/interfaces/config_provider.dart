@@ -77,7 +77,10 @@ abstract class ConfigProvider extends ChangeNotifier {
   String get clockTextColor; // 'white', 'black', 'amber', 'cyan'
   set clockTextColor(String value);
 
-  String get clockLayout; // 'stacked' (vertical) or 'inline' (one line)
+  // 'stacked' (vertical), 'inline' (one line), 'stackedReverse' (time first,
+  // then date/weather below), or 'compact' (inline, no dot separators,
+  // smaller secondary text)
+  String get clockLayout;
   set clockLayout(String value);
 
   bool get clockUse12HourFormat; // false = 24-hour (default), true = 12-hour with AM/PM
@@ -88,6 +91,26 @@ abstract class ConfigProvider extends ChangeNotifier {
 
   bool get clockShowDate; // Show the date above/below the time
   set clockShowDate(bool value);
+
+  // One of: 'weekday_words_en' (default, e.g. "Wed, Dec 2, 2026"),
+  // 'korean_full' (e.g. "2026년 12월 2일 (수)"), 'korean_short' (e.g. "12월
+  // 2일 (수)"), 'numeric_dot' (e.g. "2026.12.02"), 'numeric_dash' (e.g.
+  // "2026-12-02"), 'month_word_numeric' (month as a word, year/day as
+  // numbers, e.g. "Dec 2, 2026").
+  String get clockDateFormat;
+  set clockDateFormat(String value);
+
+  // Font family for the clock/date/weather text. 'system' (default) uses the
+  // platform/style default; other values select a Google Fonts family (e.g.
+  // 'notoSansKr', 'blackHanSans', 'poppins', 'robotoMono', ...).
+  String get clockFont;
+  set clockFont(String value);
+
+  // When true (and showDate is true), the date fades in and out on a cycle
+  // instead of staying permanently visible, so it never continuously covers
+  // part of the underlying photo.
+  bool get clockDateFadeEnabled;
+  set clockDateFadeEnabled(bool value);
 
   bool get clockShowBackground; // Rounded semi-transparent card behind the clock
   set clockShowBackground(bool value);

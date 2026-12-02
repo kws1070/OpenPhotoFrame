@@ -755,7 +755,7 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
           if (config.showClock)
             ClockOverlay(
               key: ValueKey(
-                'clock_${config.clockSize}_${_effectiveClockPosition(config)}_${config.clockStyle}_${config.clockTextColor}_${config.clockLayout}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
+                'clock_${config.clockSize}_${_effectiveClockPosition(config)}_${config.clockStyle}_${config.clockTextColor}_${config.clockLayout}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockDateFormat}_${config.clockDateFadeEnabled}_${config.clockFont}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
               ),
               size: config.clockSize,
               position: _effectiveClockPosition(config),
@@ -765,6 +765,9 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
               use12HourFormat: config.clockUse12HourFormat,
               showSeconds: config.clockShowSeconds,
               showDate: config.clockShowDate,
+              dateFormat: config.clockDateFormat,
+              dateFadeEnabled: config.clockDateFadeEnabled,
+              font: config.clockFont,
               showBackground: config.clockShowBackground,
               showWeather: config.showWeather,
               weatherLatitude: config.weatherLatitude,

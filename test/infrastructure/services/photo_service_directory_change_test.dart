@@ -188,6 +188,21 @@ class MockConfigProvider extends ChangeNotifier implements ConfigProvider {
   set clockShowDate(bool value) {}
 
   @override
+  String get clockDateFormat => 'weekday_words_en';
+  @override
+  set clockDateFormat(String value) {}
+
+  @override
+  String get clockFont => 'system';
+  @override
+  set clockFont(String value) {}
+
+  @override
+  bool get clockDateFadeEnabled => false;
+  @override
+  set clockDateFadeEnabled(bool value) {}
+
+  @override
   bool get clockShowBackground => false;
   @override
   set clockShowBackground(bool value) {}

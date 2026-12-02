@@ -74,6 +74,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late bool _clockUse12HourFormat;
   late bool _clockShowSeconds;
   late bool _clockShowDate;
+  late String _clockDateFormat;
+  late bool _clockDateFadeEnabled;
+  late String _clockFont;
   late bool _clockShowBackground;
 
   // Weather overlay settings
@@ -184,6 +187,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _clockUse12HourFormat = config.clockUse12HourFormat;
     _clockShowSeconds = config.clockShowSeconds;
     _clockShowDate = config.clockShowDate;
+    _clockDateFormat = config.clockDateFormat;
+    _clockDateFadeEnabled = config.clockDateFadeEnabled;
+    _clockFont = config.clockFont;
     _clockShowBackground = config.clockShowBackground;
 
     _showWeather = config.showWeather;
@@ -391,6 +397,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.clockUse12HourFormat = _clockUse12HourFormat;
     config.clockShowSeconds = _clockShowSeconds;
     config.clockShowDate = _clockShowDate;
+    config.clockDateFormat = _clockDateFormat;
+    config.clockDateFadeEnabled = _clockDateFadeEnabled;
+    config.clockFont = _clockFont;
     config.clockShowBackground = _clockShowBackground;
     config.showWeather = _showWeather;
     config.weatherLatitude = _weatherLatitude;
@@ -600,6 +609,24 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 setState(() => _clockShowDate = value);
               },
             ),
+
+            if (_clockShowDate) ...[
+              const SizedBox(height: 8),
+              _buildClockDateFormatSelector(),
+
+              SwitchListTile(
+                dense: true,
+                title: const Text('날짜 페이드 인-아웃'),
+                subtitle: const Text('날짜가 계속 떠있지 않고 주기적으로 사라졌다 나타나서 사진을 가리지 않습니다'),
+                value: _clockDateFadeEnabled,
+                onChanged: (value) {
+                  setState(() => _clockDateFadeEnabled = value);
+                },
+              ),
+            ],
+
+            const SizedBox(height: 8),
+            _buildClockFontSelector(),
 
             SwitchListTile(
               dense: true,
@@ -2358,15 +2385,125 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           const SizedBox(width: 12),
           const Text('레이아웃'),
           const Spacer(),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'stacked', label: Text('세로 배치')),
-              ButtonSegment(value: 'inline', label: Text('한 줄 배치')),
-            ],
-            selected: {_clockLayout},
-            onSelectionChanged: (value) {
-              setState(() => _clockLayout = value.first);
-            },
+          Flexible(
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'stacked', label: Text('세로 배치')),
+                ButtonSegment(value: 'stackedReverse', label: Text('세로(시간 먼저)')),
+                ButtonSegment(value: 'inline', label: Text('한 줄 배치')),
+                ButtonSegment(value: 'compact', label: Text('한 줄(좁게)')),
+              ],
+              selected: {_clockLayout},
+              onSelectionChanged: (value) {
+                setState(() => _clockLayout = value.first);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClockDateFormatSelector() {
+    const formats = [
+      ('weekday_words_en', '영어 문구 (Wed, Dec 2)'),
+      ('korean_full', '한글 (2026년 12월 2일)'),
+      ('korean_short', '한글 간단 (12월 2일)'),
+      ('numeric_dot', '숫자 . (2026.12.02)'),
+      ('numeric_dash', '숫자 - (2026-12-02)'),
+      ('month_word_numeric', '월만 문구 (Dec 2, 2026)'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Icon(Icons.calendar_today_outlined, size: 20),
+          ),
+          const SizedBox(width: 12),
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Text('날짜 형식'),
+          ),
+          const Spacer(),
+          Flexible(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (value, label) in formats)
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _clockDateFormat == value,
+                      onSelected: (_) {
+                        setState(() => _clockDateFormat = value);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClockFontSelector() {
+    const fonts = [
+      ('system', '기본'),
+      ('notoSansKr', 'Noto Sans KR'),
+      ('nanumGothic', '나눔고딕'),
+      ('nanumMyeongjo', '나눔명조'),
+      ('gothicA1', 'Gothic A1'),
+      ('ibmPlexSansKr', 'IBM Plex Sans KR'),
+      ('doHyeon', '도현체'),
+      ('blackHanSans', 'black Han Sans'),
+      ('poppins', 'Poppins'),
+      ('robotoMono', 'Roboto Mono'),
+      ('playfairDisplay', 'Playfair Display'),
+      ('bebasNeue', 'Bebas Neue'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Icon(Icons.font_download_outlined, size: 20),
+          ),
+          const SizedBox(width: 12),
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Text('폰트'),
+          ),
+          const Spacer(),
+          Flexible(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (value, label) in fonts)
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _clockFont == value,
+                      onSelected: (_) {
+                        setState(() => _clockFont = value);
+                      },
+                    ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

@@ -449,6 +449,30 @@ class JsonConfigService extends ConfigProvider {
   }
 
   @override
+  String get clockDateFormat => _config['clock_date_format'] ?? 'weekday_words_en';
+
+  @override
+  set clockDateFormat(String value) {
+    _config['clock_date_format'] = value;
+  }
+
+  @override
+  String get clockFont => _config['clock_font'] ?? 'system';
+
+  @override
+  set clockFont(String value) {
+    _config['clock_font'] = value;
+  }
+
+  @override
+  bool get clockDateFadeEnabled => _config['clock_date_fade_enabled'] ?? false;
+
+  @override
+  set clockDateFadeEnabled(bool value) {
+    _config['clock_date_fade_enabled'] = value;
+  }
+
+  @override
   bool get clockShowBackground => _config['clock_show_background'] ?? false;
 
   @override
