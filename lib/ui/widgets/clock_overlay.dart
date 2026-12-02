@@ -7,9 +7,9 @@ import '../../infrastructure/services/weather_service.dart';
 
 /// A beautiful clock overlay widget with customizable size, position, visual
 /// style, color, font, layout, and date format, optionally showing seconds,
-/// the date (static or periodically fading so it never permanently covers
-/// the photo), a background card, and the current weather underneath the
-/// time.
+/// the date, a background card, and the current weather underneath the
+/// time - optionally having the whole overlay periodically fade in and out
+/// so it never permanently covers the photo.
 class ClockOverlay extends StatefulWidget {
   final String size; // 'small', 'medium', 'large'
 
@@ -41,9 +41,10 @@ class ClockOverlay extends StatefulWidget {
   /// "Dec 2, 2026").
   final String dateFormat;
 
-  /// When true (and [showDate] is true), the date fades in and out on a
-  /// cycle instead of staying permanently visible, so it never continuously
-  /// covers part of the underlying photo.
+  /// When true (and [showDate] is true), the whole overlay - time, date,
+  /// weather, and the translucent background card alike - fades in and out
+  /// on a cycle instead of staying permanently visible, so it never
+  /// continuously covers part of the underlying photo.
   final bool dateFadeEnabled;
 
   /// 'system' (platform/style default) or a Google Fonts family name such as
@@ -388,15 +389,7 @@ class _ClockOverlayState extends State<ClockOverlay> {
         shadows: _textShadows,
       ));
 
-  Widget _buildDateText() {
-    final dateText = Text(_dateString, style: _secondaryStyle);
-    if (!widget.dateFadeEnabled) return dateText;
-    return AnimatedOpacity(
-      opacity: _dateVisible ? 1.0 : 0.0,
-      duration: _dateFadeTransitionDuration,
-      child: dateText,
-    );
-  }
+  Widget _buildDateText() => Text(_dateString, style: _secondaryStyle);
 
   Widget _buildStacked({bool reverse = false}) {
     final weatherText = _weatherString;
@@ -490,11 +483,22 @@ class _ClockOverlayState extends State<ClockOverlay> {
           )
         : content;
 
+    // When enabled (and a date is actually shown), the whole overlay - clock,
+    // date, weather, and the translucent background card alike - fades in
+    // and out on a cycle, so nothing about it permanently covers the photo.
+    final fadedCard = (widget.showDate && widget.dateFadeEnabled)
+        ? AnimatedOpacity(
+            opacity: _dateVisible ? 1.0 : 0.0,
+            duration: _dateFadeTransitionDuration,
+            child: card,
+          )
+        : card;
+
     return Align(
       alignment: _alignment,
       child: Padding(
         padding: _outerPadding,
-        child: card,
+        child: fadedCard,
       ),
     );
   }

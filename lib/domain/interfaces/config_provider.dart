@@ -116,9 +116,10 @@ abstract class ConfigProvider extends ChangeNotifier {
   String get clockFont;
   set clockFont(String value);
 
-  // When true (and showDate is true), the date fades in and out on a cycle
-  // instead of staying permanently visible, so it never continuously covers
-  // part of the underlying photo.
+  // When true (and showDate is true), the whole clock overlay - time, date,
+  // weather, and the translucent background card alike - fades in and out
+  // on a cycle instead of staying permanently visible, so it never
+  // continuously covers part of the underlying photo.
   bool get clockDateFadeEnabled;
   set clockDateFadeEnabled(bool value);
 

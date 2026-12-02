@@ -618,8 +618,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
               SwitchListTile(
                 dense: true,
-                title: const Text('날짜 페이드 인-아웃'),
-                subtitle: const Text('날짜가 계속 떠있지 않고 주기적으로 사라졌다 나타나서 사진을 가리지 않습니다'),
+                title: const Text('시계 페이드 인-아웃'),
+                subtitle: const Text('시계·날짜·배경이 계속 떠있지 않고 주기적으로 사라졌다 나타나서 사진을 가리지 않습니다'),
                 value: _clockDateFadeEnabled,
                 onChanged: (value) {
                   setState(() => _clockDateFadeEnabled = value);
