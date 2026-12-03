@@ -124,6 +124,7 @@ class UpdaterHandler(private val context: Context) {
             }
 
             registerStatusReceiverOnce()
+            stopKeepAliveServiceForInstall()
 
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(
@@ -161,6 +162,32 @@ class UpdaterHandler(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "installApk failed", e)
             result.error("INSTALL_FAILED", e.message, null)
+        }
+    }
+
+    /**
+     * Stops the Keep Alive foreground service (if running) right before an
+     * install is attempted.
+     *
+     * That service is `START_STICKY` and actively watches for MainActivity to
+     * disappear so it can relaunch it (see [KeepAliveService] /
+     * [MainActivityRestartScheduler]) - exactly what the system needs to do
+     * for a moment while it swaps in the new APK. Left running, it keeps
+     * fighting that swap (immediately relaunching the old process, or having
+     * the system immediately respawn the sticky service), which matches what
+     * was observed: an install/update attempted while the app is actively
+     * running tends to fail or never actually take effect, while closing the
+     * app first and installing lets it go through cleanly. Stopping it here
+     * removes that interference for the duration of the install; it comes
+     * back on its own the next time the slideshow screen starts (including
+     * after the post-install restart/reboot), so this isn't a permanent
+     * change to the user's Keep Alive setting.
+     */
+    private fun stopKeepAliveServiceForInstall() {
+        try {
+            context.stopService(Intent(context, KeepAliveService::class.java))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to stop Keep Alive Service before install", e)
         }
     }
 
