@@ -88,6 +88,42 @@ class ClockOverlay extends StatefulWidget {
 
   @override
   State<ClockOverlay> createState() => _ClockOverlayState();
+
+  /// Applies [font] (one of the values above) to [base], the same way the
+  /// clock overlay itself does - exposed statically on the public widget
+  /// class (not the private State) so other widgets (e.g. the font picker's
+  /// preview thumbnails in settings) render font samples with exactly the
+  /// same mapping, instead of a second copy of this switch that could drift
+  /// out of sync.
+  static TextStyle applyFontFamily(String font, TextStyle base) {
+    switch (font) {
+      case 'notoSansKr':
+        return GoogleFonts.notoSansKr(textStyle: base);
+      case 'blackHanSans':
+        return GoogleFonts.blackHanSans(textStyle: base);
+      case 'nanumGothic':
+        return GoogleFonts.nanumGothic(textStyle: base);
+      case 'nanumMyeongjo':
+        return GoogleFonts.nanumMyeongjo(textStyle: base);
+      case 'gothicA1':
+        return GoogleFonts.gothicA1(textStyle: base);
+      case 'doHyeon':
+        return GoogleFonts.doHyeon(textStyle: base);
+      case 'ibmPlexSansKr':
+        return GoogleFonts.ibmPlexSansKr(textStyle: base);
+      case 'poppins':
+        return GoogleFonts.poppins(textStyle: base);
+      case 'robotoMono':
+        return GoogleFonts.robotoMono(textStyle: base);
+      case 'playfairDisplay':
+        return GoogleFonts.playfairDisplay(textStyle: base);
+      case 'bebasNeue':
+        return GoogleFonts.bebasNeue(textStyle: base);
+      case 'system':
+      default:
+        return base;
+    }
+  }
 }
 
 class _ClockOverlayState extends State<ClockOverlay> {
@@ -345,43 +381,10 @@ class _ClockOverlayState extends State<ClockOverlay> {
 
   // Applies the selected Google Fonts family (if any) on top of a base style,
   // preserving its size/weight/color/shadows/etc. 'system' leaves the base
-  // style untouched.
-  TextStyle _applyFont(TextStyle base) => applyFontFamily(widget.font, base);
-
-  /// Applies [font] (one of the ClockOverlay.font values) to [base], the same
-  /// way the clock overlay itself does - exposed statically so other widgets
-  /// (e.g. the font picker's preview thumbnails in settings) render font
-  /// samples with exactly the same mapping, instead of a second copy of this
-  /// switch that could drift out of sync.
-  static TextStyle applyFontFamily(String font, TextStyle base) {
-    switch (font) {
-      case 'notoSansKr':
-        return GoogleFonts.notoSansKr(textStyle: base);
-      case 'blackHanSans':
-        return GoogleFonts.blackHanSans(textStyle: base);
-      case 'nanumGothic':
-        return GoogleFonts.nanumGothic(textStyle: base);
-      case 'nanumMyeongjo':
-        return GoogleFonts.nanumMyeongjo(textStyle: base);
-      case 'gothicA1':
-        return GoogleFonts.gothicA1(textStyle: base);
-      case 'doHyeon':
-        return GoogleFonts.doHyeon(textStyle: base);
-      case 'ibmPlexSansKr':
-        return GoogleFonts.ibmPlexSansKr(textStyle: base);
-      case 'poppins':
-        return GoogleFonts.poppins(textStyle: base);
-      case 'robotoMono':
-        return GoogleFonts.robotoMono(textStyle: base);
-      case 'playfairDisplay':
-        return GoogleFonts.playfairDisplay(textStyle: base);
-      case 'bebasNeue':
-        return GoogleFonts.bebasNeue(textStyle: base);
-      case 'system':
-      default:
-        return base;
-    }
-  }
+  // style untouched. (See ClockOverlay.applyFontFamily above, which this
+  // just delegates to.)
+  TextStyle _applyFont(TextStyle base) =>
+      ClockOverlay.applyFontFamily(widget.font, base);
 
   TextStyle get _primaryStyle => _applyFont(TextStyle(
         fontSize: _fontSize,
