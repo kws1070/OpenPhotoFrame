@@ -402,13 +402,13 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     return pkg.version;
   }
 
-  /// Turns a commit count into a simple, always-increasing "x.xx"-style
-  /// version number (e.g. 96 -> "0.96", 134 -> "1.34") instead of a
-  /// "dev-NNNN" label - easier to read at a glance and to compare build to
-  /// build.
+  /// Turns a commit count into a simple, always-increasing "x.x"-style
+  /// version number that goes up by 0.1 per build (e.g. 98 -> "9.8", 134 ->
+  /// "13.4") instead of a "dev-NNNN" label - easier to read at a glance and
+  /// to compare build to build.
   static String formatBuildVersion(int commitCount) {
-    final major = commitCount ~/ 100;
-    final minor = (commitCount % 100).toString().padLeft(2, '0');
+    final major = commitCount ~/ 10;
+    final minor = commitCount % 10;
     return '$major.$minor';
   }
 }
