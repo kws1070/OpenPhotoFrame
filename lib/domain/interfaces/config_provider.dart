@@ -63,13 +63,28 @@ abstract class ConfigProvider extends ChangeNotifier {
   String? get pendingUpdateChangelog;
   set pendingUpdateChangelog(String? value);
 
+  // The commit count the pending update was expected to bring the app to.
+  // Compared against the commit count actually running on the next start to
+  // tell a genuinely-applied update apart from an install that silently
+  // never completed (in which case the "what's new" dialog should NOT claim
+  // the update happened). Null when not a dev build or nothing is pending.
+  int? get pendingUpdateBuildCommitCount;
+  set pendingUpdateBuildCommitCount(int? value);
+
   // Clock display settings
   bool get showClock; // Show clock overlay
   set showClock(bool value);
   
-  String get clockSize; // 'small', 'medium', 'large'
-  set clockSize(String value);
-  
+  // Size of the clock's time digits, 1 (smallest) to 5 (largest), independent
+  // of the date's size (see clockDateSizeLevel below) - set separately so
+  // either one can be made bigger or smaller without affecting the other.
+  int get clockTimeSizeLevel;
+  set clockTimeSizeLevel(int value);
+
+  // Size of the date (and weather) text, 1 (smallest) to 5 (largest).
+  int get clockDateSizeLevel;
+  set clockDateSizeLevel(int value);
+
   // 'topLeft', 'topCenter', 'topRight', 'centerLeft', 'center', 'centerRight',
   // 'bottomLeft', 'bottomCenter', 'bottomRight'
   String get clockPosition;

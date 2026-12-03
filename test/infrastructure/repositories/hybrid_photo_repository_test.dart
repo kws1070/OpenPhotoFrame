@@ -105,6 +105,10 @@ class FakeConfigProvider extends ChangeNotifier implements ConfigProvider {
   String? get pendingUpdateChangelog => null;
   @override
   set pendingUpdateChangelog(String? value) {}
+  @override
+  int? get pendingUpdateBuildCommitCount => null;
+  @override
+  set pendingUpdateBuildCommitCount(int? value) {}
 
   @override
   bool get showClock => false;
@@ -113,10 +117,16 @@ class FakeConfigProvider extends ChangeNotifier implements ConfigProvider {
   set showClock(bool value) {}
 
   @override
-  String get clockSize => 'large';
+  int get clockTimeSizeLevel => 4;
 
   @override
-  set clockSize(String value) {}
+  set clockTimeSizeLevel(int value) {}
+
+  @override
+  int get clockDateSizeLevel => 4;
+
+  @override
+  set clockDateSizeLevel(int value) {}
 
   @override
   String get clockPosition => 'bottomRight';

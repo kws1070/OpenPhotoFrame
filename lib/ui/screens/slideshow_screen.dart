@@ -15,6 +15,7 @@ import '../../infrastructure/services/native_display_controller.dart';
 import '../../infrastructure/services/native_screen_control_service.dart';
 import '../../infrastructure/services/geocoding_service.dart';
 import '../../infrastructure/services/keep_alive_service.dart';
+import '../../infrastructure/services/update_service.dart';
 import '../../domain/models/photo_entry.dart';
 import '../widgets/photo_slide.dart';
 import '../widgets/clock_overlay.dart';
@@ -132,17 +133,42 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
   /// If an update was installed since the app last ran (see
   /// UpdateService.downloadAndInstall), shows a one-time "what's new" dialog
   /// with what changed, then clears the pending flag so it never shows twice.
+  ///
+  /// Only shows it when the build actually running right now confirms the
+  /// update really took effect (its commit count has caught up to what was
+  /// pending) - PackageInstaller's install session can fail silently (wrong
+  /// signing key, a stuck confirmation screen, etc.), in which case the app
+  /// that comes back up after the reboot is still the OLD build. Showing
+  /// "what's new" in that case would falsely tell the user the update
+  /// succeeded, while the next scheduled check would then find the "new"
+  /// version still available and try again - exactly the confusing loop this
+  /// guards against.
   void _showWhatsNewIfPending() {
     if (!mounted) return;
     final config = context.read<ConfigProvider>();
     final version = config.pendingUpdateVersion;
     if (version == null) return;
     final changelog = config.pendingUpdateChangelog;
+    final pendingCommitCount = config.pendingUpdateBuildCommitCount;
     // Clear immediately (before the dialog is even shown) so a crash or a
     // dismissed-without-reading dialog can't leave this popping up forever.
     config.pendingUpdateVersion = null;
     config.pendingUpdateChangelog = null;
+    config.pendingUpdateBuildCommitCount = null;
     unawaited(config.save());
+
+    final runningCommitCount = UpdateService.runningBuildCommitCount;
+    final updateActuallyApplied = pendingCommitCount == null ||
+        runningCommitCount == 0 ||
+        runningCommitCount >= pendingCommitCount;
+    if (!updateActuallyApplied) {
+      _log.warning(
+        'Update to $version appears to have silently failed - still '
+        'running build #$runningCommitCount after the reboot. Not showing '
+        'the "what\'s new" dialog; the next update check will retry.',
+      );
+      return;
+    }
     showWhatsNewDialog(context, version: version, changelog: changelog);
   }
 
@@ -774,9 +800,10 @@ class _SlideshowScreenState extends State<SlideshowScreen> with TickerProviderSt
           if (config.showClock)
             ClockOverlay(
               key: ValueKey(
-                'clock_${config.clockSize}_${_effectiveClockPosition(config)}_${config.clockStyle}_${config.clockTextColor}_${config.clockLayout}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockDateFormat}_${config.clockDateFadeEnabled}_${config.clockFont}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
+                'clock_${config.clockTimeSizeLevel}_${config.clockDateSizeLevel}_${_effectiveClockPosition(config)}_${config.clockStyle}_${config.clockTextColor}_${config.clockLayout}_${config.clockUse12HourFormat}_${config.clockShowSeconds}_${config.clockShowDate}_${config.clockDateFormat}_${config.clockDateFadeEnabled}_${config.clockFont}_${config.clockShowBackground}_${config.showWeather}_${config.weatherLatitude}_${config.weatherLongitude}_${config.weatherUnit}',
               ),
-              size: config.clockSize,
+              timeSizeLevel: config.clockTimeSizeLevel,
+              dateSizeLevel: config.clockDateSizeLevel,
               position: _effectiveClockPosition(config),
               style: config.clockStyle,
               textColor: config.clockTextColor,

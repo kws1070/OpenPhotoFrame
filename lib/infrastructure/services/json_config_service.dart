@@ -391,6 +391,19 @@ class JsonConfigService extends ConfigProvider {
     }
   }
 
+  @override
+  int? get pendingUpdateBuildCommitCount =>
+      _config['pending_update_build_commit_count'] as int?;
+
+  @override
+  set pendingUpdateBuildCommitCount(int? value) {
+    if (value == null) {
+      _config.remove('pending_update_build_commit_count');
+    } else {
+      _config['pending_update_build_commit_count'] = value;
+    }
+  }
+
   // Clock display settings
   @override
   bool get showClock => _config['show_clock'] ?? true;
@@ -401,13 +414,36 @@ class JsonConfigService extends ConfigProvider {
   }
   
   @override
-  String get clockSize => _config['clock_size'] ?? 'large';
-  
-  @override
-  set clockSize(String value) {
-    _config['clock_size'] = value;
+  int get clockTimeSizeLevel {
+    final stored = _config['clock_time_size_level'];
+    if (stored is int) return stored.clamp(1, 5);
+    // Migrate from the old small/medium/large clockSize setting so existing
+    // configs don't suddenly jump to a different size.
+    switch (_config['clock_size']) {
+      case 'small':
+        return 2;
+      case 'medium':
+        return 3;
+      case 'large':
+      default:
+        return 4;
+    }
   }
-  
+
+  @override
+  set clockTimeSizeLevel(int value) {
+    _config['clock_time_size_level'] = value.clamp(1, 5);
+  }
+
+  @override
+  int get clockDateSizeLevel =>
+      ((_config['clock_date_size_level'] as int?) ?? 4).clamp(1, 5);
+
+  @override
+  set clockDateSizeLevel(int value) {
+    _config['clock_date_size_level'] = value.clamp(1, 5);
+  }
+
   @override
   String get clockPosition => _config['clock_position'] ?? 'bottomRight';
 

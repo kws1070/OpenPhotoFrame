@@ -64,6 +64,13 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     defaultValue: 0,
   );
 
+  /// The commit count this running build was compiled from. Used to confirm
+  /// whether a previously-attempted update actually took effect (see
+  /// SlideshowScreen._showWhatsNewIfPending) - comparing this against what
+  /// was pending is what tells a genuinely-applied update apart from an
+  /// install that silently never completed.
+  static int get runningBuildCommitCount => _buildCommitCount;
+
   /// Periodic fallback interval while the app keeps running. Checking once a
   /// day is plenty for a continuous dev-build feed - the point is to not
   /// require the user to open Settings and tap "check now" themselves.
@@ -207,9 +214,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     final commitCount = _parseCommitCount(assetName);
 
     return UpdateInfo(
-      version: commitCount != null
-          ? 'dev-${commitCount.toString().padLeft(4, '0')}'
-          : _devTag,
+      version: commitCount != null ? formatBuildVersion(commitCount) : _devTag,
       tag: _devTag,
       downloadUrl: '${asset['browser_download_url']}',
       assetName: assetName,
@@ -313,6 +318,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       // "what's new" dialog to read back on the next app start.
       _config.pendingUpdateVersion = info.version;
       _config.pendingUpdateChangelog = _extractChangelog(info.releaseNotes);
+      _config.pendingUpdateBuildCommitCount = info.buildCommitCount;
       await _config.save();
 
       final installInitiated = await NativeUpdaterService.installApk(file.path);
@@ -384,15 +390,25 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Human-readable label for the build actually running right now, e.g.
-  /// "1.12.1 (dev-0091)". The dev build number is the part that matters day
-  /// to day - the pubspec version alone doesn't change between continuous
+  /// "0.96". The pubspec version alone doesn't change between continuous
   /// dev-latest builds, so showing only that would make every build look
-  /// identical.
+  /// identical - this instead derives a plain, steadily-increasing version
+  /// number straight from the commit count, which does change every build.
   static Future<String> currentVersionLabel() async {
-    final pkg = await PackageInfo.fromPlatform();
     if (_buildCommitCount > 0) {
-      return '${pkg.version} (dev-${_buildCommitCount.toString().padLeft(4, '0')})';
+      return formatBuildVersion(_buildCommitCount);
     }
+    final pkg = await PackageInfo.fromPlatform();
     return pkg.version;
+  }
+
+  /// Turns a commit count into a simple, always-increasing "x.xx"-style
+  /// version number (e.g. 96 -> "0.96", 134 -> "1.34") instead of a
+  /// "dev-NNNN" label - easier to read at a glance and to compare build to
+  /// build.
+  static String formatBuildVersion(int commitCount) {
+    final major = commitCount ~/ 100;
+    final minor = (commitCount % 100).toString().padLeft(2, '0');
+    return '$major.$minor';
   }
 }

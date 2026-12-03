@@ -21,6 +21,7 @@ import '../../infrastructure/services/native_screen_control_service.dart';
 import '../../infrastructure/services/keep_alive_service.dart';
 import '../../infrastructure/services/weather_service.dart';
 import '../../infrastructure/services/hourly_chime_service.dart';
+import '../widgets/clock_overlay.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 const PermissionRequestOption _devicePhotoPermissionRequest =
@@ -61,10 +62,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late bool _autoUpdateEnabled;
   late bool _autoUpdateSilent;
   bool _isDeviceOwner = false;
+  InstallDiagnostics? _lastInstallDiagnostics;
   
   // Clock settings
   late bool _showClock;
-  late String _clockSize;
+  late int _clockTimeSizeLevel;
+  late int _clockDateSizeLevel;
   late String _clockPosition;
   late bool _clockPositionRandomize;
   late String _clockStyle;
@@ -171,13 +174,18 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     if (Platform.isAndroid) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final isOwner = await NativeUpdaterService.isDeviceOwner();
+        final diagnostics = await NativeUpdaterService.getLastInstallDiagnostics();
         if (mounted) {
-          setState(() => _isDeviceOwner = isOwner);
+          setState(() {
+            _isDeviceOwner = isOwner;
+            _lastInstallDiagnostics = diagnostics;
+          });
         }
       });
     }
     _showClock = config.showClock;
-    _clockSize = config.clockSize;
+    _clockTimeSizeLevel = config.clockTimeSizeLevel;
+    _clockDateSizeLevel = config.clockDateSizeLevel;
     _clockPosition = config.clockPosition;
     _clockPositionRandomize = config.clockPositionRandomize;
     _clockStyle = config.clockStyle;
@@ -321,10 +329,11 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   Future<void> _loadAppVersion() async {
-    // Includes the dev build number (e.g. "1.12.1 (dev-0091)") when this
-    // build was compiled with one embedded, since the plain pubspec version
-    // alone doesn't change between continuous dev-latest builds and so can't
-    // tell the user whether they're actually up to date.
+    // A simple, steadily-increasing "x.xx" number derived from the commit
+    // count (e.g. "0.96") when this build was compiled with one embedded,
+    // since the plain pubspec version alone doesn't change between
+    // continuous dev-latest builds and so can't tell the user whether
+    // they're actually up to date.
     final version = await UpdateService.currentVersionLabel();
 
     if (mounted) {
@@ -390,7 +399,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     config.autoUpdateEnabled = _autoUpdateEnabled;
     config.autoUpdateSilent = _autoUpdateSilent;
     config.showClock = _showClock;
-    config.clockSize = _clockSize;
+    config.clockTimeSizeLevel = _clockTimeSizeLevel;
+    config.clockDateSizeLevel = _clockDateSizeLevel;
     config.clockPosition = _clockPosition;
     config.clockPositionRandomize = _clockPositionRandomize;
     config.clockStyle = _clockStyle;
@@ -559,7 +569,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           
           if (_showClock) ...[
             const SizedBox(height: 8),
-            _buildClockSizeSelector(),
+            _buildClockSizeSelectors(),
             const SizedBox(height: 8),
             _buildClockPositionSelector(),
 
@@ -1028,6 +1038,36 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               child: Text(
                 l10n.autoUpdatePromptNote,
                 style: TextStyle(fontSize: 12, color: hintColor),
+              ),
+            ),
+          if (_lastInstallDiagnostics != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    _lastInstallDiagnostics!.succeeded
+                        ? Icons.check_circle_outline
+                        : Icons.error_outline,
+                    size: 16,
+                    color: _lastInstallDiagnostics!.succeeded
+                        ? Colors.green
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _lastInstallDiagnostics!.describe(),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _lastInstallDiagnostics!.succeeded
+                            ? hintColor
+                            : Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           Padding(
@@ -2219,31 +2259,60 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     );
   }
   
-  Widget _buildClockSizeSelector() {
+  Widget _buildClockSizeSelectors() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.format_size, size: 20),
-          const SizedBox(width: 12),
-          Text(AppLocalizations.of(context)!.size),
-          const Spacer(),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'small', label: Text('S')),
-              ButtonSegment(value: 'medium', label: Text('M')),
-              ButtonSegment(value: 'large', label: Text('L')),
-            ],
-            selected: {_clockSize},
-            onSelectionChanged: (value) {
-              setState(() => _clockSize = value.first);
-            },
+          _buildLevelSlider(
+            icon: Icons.format_size,
+            label: '시간 숫자 크기',
+            value: _clockTimeSizeLevel,
+            onChanged: (v) => setState(() => _clockTimeSizeLevel = v),
+          ),
+          _buildLevelSlider(
+            icon: Icons.calendar_today_outlined,
+            label: '날짜 크기',
+            value: _clockDateSizeLevel,
+            onChanged: (v) => setState(() => _clockDateSizeLevel = v),
           ),
         ],
       ),
     );
   }
-  
+
+  /// A labeled 1-5 step slider, used for the time-digit and date size
+  /// settings so each can be tuned independently.
+  Widget _buildLevelSlider({
+    required IconData icon,
+    required String label,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: 12),
+        SizedBox(width: 90, child: Text(label)),
+        Expanded(
+          child: Slider(
+            value: value.toDouble(),
+            min: 1,
+            max: 5,
+            divisions: 4,
+            label: '$value',
+            onChanged: (v) => onChanged(v.round()),
+          ),
+        ),
+        SizedBox(
+          width: 20,
+          child: Text('$value', textAlign: TextAlign.center),
+        ),
+      ],
+    );
+  }
+
   Widget _buildClockPositionSelector() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -2316,6 +2385,107 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     );
   }
 
+  // Shared look for every thumbnail-style preview card below (layout, style,
+  // font pickers): a small dark mock-up of the clock plus a label, so the
+  // user can see roughly what each option looks like before picking it,
+  // instead of cramped text-only buttons.
+  Widget _buildThumbnailOption({
+    required bool selected,
+    required VoidCallback onTap,
+    required Widget preview,
+    required String label,
+    double width = 120,
+  }) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: width,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? primary : Colors.grey.shade700,
+            width: selected ? 2 : 1,
+          ),
+          color: selected ? primary.withOpacity(0.10) : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            preview,
+            const SizedBox(height: 6),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                color: selected ? primary : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _thumbnailPreviewBox({required Widget child, double height = 50}) {
+    return Container(
+      width: double.infinity,
+      height: height,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.black87,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: FittedBox(fit: BoxFit.scaleDown, child: child),
+    );
+  }
+
+  // Mini "12:34" sample rendered with the real per-style weight/shadow, so
+  // the preview actually looks like what that style does to the clock.
+  Widget _miniStylePreview(String style) {
+    final FontWeight weight;
+    switch (style) {
+      case 'bold':
+        weight = FontWeight.w700;
+        break;
+      case 'mono':
+        weight = FontWeight.w500;
+        break;
+      case 'minimal':
+        weight = FontWeight.w200;
+        break;
+      case 'elegant':
+      default:
+        weight = FontWeight.w300;
+    }
+    final isMono = style == 'mono';
+    return _thumbnailPreviewBox(
+      child: Text(
+        '12:34',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 22,
+          fontWeight: weight,
+          fontFamily: isMono ? 'monospace' : null,
+          fontFeatures: isMono ? const [FontFeature.tabularFigures()] : null,
+          letterSpacing: isMono ? 1.2 : 0,
+          shadows: style == 'minimal'
+              ? null
+              : const [
+                  Shadow(offset: Offset(1, 1), blurRadius: 4, color: Colors.black54),
+                ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildClockStyleSelector() {
     const styles = [
       ('elegant', '엘레강스'),
@@ -2325,23 +2495,29 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.text_fields, size: 20),
-          const SizedBox(width: 12),
-          const Text('스타일'),
-          const Spacer(),
-          Flexible(
-            child: SegmentedButton<String>(
-              segments: [
-                for (final (value, label) in styles)
-                  ButtonSegment(value: value, label: Text(label)),
-              ],
-              selected: {_clockStyle},
-              onSelectionChanged: (value) {
-                setState(() => _clockStyle = value.first);
-              },
-            ),
+          Row(
+            children: [
+              const Icon(Icons.text_fields, size: 20),
+              const SizedBox(width: 12),
+              const Text('스타일'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final (value, label) in styles)
+                _buildThumbnailOption(
+                  selected: _clockStyle == value,
+                  onTap: () => setState(() => _clockStyle = value),
+                  preview: _miniStylePreview(value),
+                  label: label,
+                ),
+            ],
           ),
         ],
       ),
@@ -2398,28 +2574,91 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     );
   }
 
+  // Mini mock-up of each layout option, matching how ClockOverlay actually
+  // arranges things (date and weather share a line; see
+  // ClockOverlay._buildDateRow) so the preview doesn't mislead.
+  Widget _miniLayoutPreview(String layout) {
+    const dateStyle = TextStyle(color: Colors.white70, fontSize: 11);
+    const timeStyle = TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w300);
+    const dotStyle = TextStyle(color: Colors.white38, fontSize: 11);
+    const dateAndWeather = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('12월 2일', style: dateStyle),
+        SizedBox(width: 6),
+        Text('☀️21°', style: dateStyle),
+      ],
+    );
+    const Widget time = Text('12:34', style: timeStyle);
+
+    late final Widget content;
+    switch (layout) {
+      case 'stackedReverse':
+        content = const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [time, SizedBox(height: 2), dateAndWeather],
+        );
+        break;
+      case 'inline':
+        content = const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            dateAndWeather,
+            SizedBox(width: 8),
+            Text('·', style: dotStyle),
+            SizedBox(width: 8),
+            time,
+          ],
+        );
+        break;
+      case 'compact':
+        content = const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [dateAndWeather, SizedBox(width: 10), time],
+        );
+        break;
+      case 'stacked':
+      default:
+        content = const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [dateAndWeather, SizedBox(height: 2), time],
+        );
+    }
+    return _thumbnailPreviewBox(height: 58, child: content);
+  }
+
   Widget _buildClockLayoutSelector() {
+    const layouts = [
+      ('stacked', '세로 배치'),
+      ('stackedReverse', '세로(시간 먼저)'),
+      ('inline', '한 줄 배치'),
+      ('compact', '한 줄(좁게)'),
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.view_agenda_outlined, size: 20),
-          const SizedBox(width: 12),
-          const Text('레이아웃'),
-          const Spacer(),
-          Flexible(
-            child: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'stacked', label: Text('세로 배치')),
-                ButtonSegment(value: 'stackedReverse', label: Text('세로(시간 먼저)')),
-                ButtonSegment(value: 'inline', label: Text('한 줄 배치')),
-                ButtonSegment(value: 'compact', label: Text('한 줄(좁게)')),
-              ],
-              selected: {_clockLayout},
-              onSelectionChanged: (value) {
-                setState(() => _clockLayout = value.first);
-              },
-            ),
+          Row(
+            children: [
+              const Icon(Icons.view_agenda_outlined, size: 20),
+              const SizedBox(width: 12),
+              const Text('레이아웃'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final (value, label) in layouts)
+                _buildThumbnailOption(
+                  selected: _clockLayout == value,
+                  onTap: () => setState(() => _clockLayout = value),
+                  preview: _miniLayoutPreview(value),
+                  label: label,
+                ),
+            ],
           ),
         ],
       ),
@@ -2476,6 +2715,20 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     );
   }
 
+  // Mini "가나다 Abc" sample rendered in the actual font, via the exact same
+  // mapping ClockOverlay itself uses (ClockOverlay.applyFontFamily), so what
+  // the user sees here is what the clock will really look like.
+  Widget _miniFontPreview(String font) {
+    final style = ClockOverlay.applyFontFamily(
+      font,
+      const TextStyle(color: Colors.white, fontSize: 15),
+    );
+    return _thumbnailPreviewBox(
+      height: 40,
+      child: Text('가나다 Abc', style: style),
+    );
+  }
+
   Widget _buildClockFontSelector() {
     const fonts = [
       ('system', '기본'),
@@ -2493,39 +2746,30 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Icon(Icons.font_download_outlined, size: 20),
+          Row(
+            children: [
+              const Icon(Icons.font_download_outlined, size: 20),
+              const SizedBox(width: 12),
+              const Text('폰트'),
+            ],
           ),
-          const SizedBox(width: 12),
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Text('폰트'),
-          ),
-          const Spacer(),
-          Flexible(
-            flex: 3,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (value, label) in fonts)
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _clockFont == value,
-                      onSelected: (_) {
-                        setState(() => _clockFont = value);
-                      },
-                    ),
-                ],
-              ),
-            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final (value, label) in fonts)
+                _buildThumbnailOption(
+                  selected: _clockFont == value,
+                  onTap: () => setState(() => _clockFont = value),
+                  preview: _miniFontPreview(value),
+                  label: label,
+                  width: 108,
+                ),
+            ],
           ),
         ],
       ),

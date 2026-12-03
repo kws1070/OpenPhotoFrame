@@ -31,6 +31,21 @@ class UpdaterHandler(private val context: Context) {
         private const val TAG = "UpdaterHandler"
         private const val CHANNEL = "io.github.micw.openphotoframe/updater"
         private const val INSTALL_ACTION = "io.github.micw.openphotoframe.INSTALL_STATUS"
+
+        // Separate from Flutter's own config store (a plain SharedPreferences
+        // file, not the JSON file JsonConfigService writes) so the result of
+        // an install attempt survives even when the process is killed or
+        // rebooted mid-flight before Flutter-side code gets a chance to
+        // persist anything - PackageInstaller's result arrives via broadcast
+        // to this native receiver, often right as the process is being torn
+        // down. Read back through the "getLastInstallDiagnostics" method
+        // call so a silent/unattended install failure is no longer invisible
+        // - the Settings screen can show exactly what happened instead of
+        // the update just quietly never taking effect.
+        private const val DIAG_PREFS = "update_diagnostics"
+        private const val KEY_STATUS_CODE = "last_install_status_code"
+        private const val KEY_STATUS_MESSAGE = "last_install_status_message"
+        private const val KEY_STATUS_TIME = "last_install_time"
     }
 
     private val devicePolicyManager: DevicePolicyManager by lazy {
@@ -52,6 +67,7 @@ class UpdaterHandler(private val context: Context) {
             when (call.method) {
                 "isDeviceOwner" -> result.success(isDeviceOwner())
                 "getSupportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
+                "getLastInstallDiagnostics" -> result.success(getLastInstallDiagnostics())
                 "installApk" -> {
                     val path = call.argument<String>("path")
                     if (path == null) {
@@ -63,6 +79,31 @@ class UpdaterHandler(private val context: Context) {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun recordInstallStatus(statusCode: Int, message: String?) {
+        try {
+            context.getSharedPreferences(DIAG_PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(KEY_STATUS_CODE, statusCode)
+                .putString(KEY_STATUS_MESSAGE, message)
+                .putLong(KEY_STATUS_TIME, System.currentTimeMillis())
+                .apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to record install status", e)
+        }
+    }
+
+    private fun getLastInstallDiagnostics(): Map<String, Any?> {
+        val prefs = context.getSharedPreferences(DIAG_PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_STATUS_CODE)) {
+            return mapOf("hasData" to false)
+        }
+        return mapOf(
+            "hasData" to true,
+            "statusCode" to prefs.getInt(KEY_STATUS_CODE, -999),
+            "statusMessage" to prefs.getString(KEY_STATUS_MESSAGE, null),
+            "timeMillis" to prefs.getLong(KEY_STATUS_TIME, 0L),
+        )
     }
 
     private fun isDeviceOwner(): Boolean {
@@ -129,8 +170,16 @@ class UpdaterHandler(private val context: Context) {
 
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
+                val statusMessage = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                        // Not a terminal outcome by itself, but worth recording:
+                        // if this is the LAST status ever seen for an install
+                        // (never followed by SUCCESS or a failure), that in
+                        // itself means the install got stuck waiting for a tap
+                        // nobody gave it - exactly the silent-failure mode this
+                        // diagnostics channel exists to surface.
+                        recordInstallStatus(status, statusMessage)
                         @Suppress("DEPRECATION")
                         val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                         confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -142,12 +191,13 @@ class UpdaterHandler(private val context: Context) {
                     }
                     PackageInstaller.STATUS_SUCCESS -> {
                         Log.i(TAG, "Update installed successfully - restarting app")
+                        recordInstallStatus(status, statusMessage)
                         scheduleRestartAndKill()
                     }
-                    else -> Log.w(
-                        TAG,
-                        "Install status=$status msg=${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"
-                    )
+                    else -> {
+                        Log.w(TAG, "Install status=$status msg=$statusMessage")
+                        recordInstallStatus(status, statusMessage)
+                    }
                 }
             }
         }

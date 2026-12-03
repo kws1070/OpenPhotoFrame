@@ -11,7 +11,13 @@ import '../../infrastructure/services/weather_service.dart';
 /// time - optionally having the whole overlay periodically fade in and out
 /// so it never permanently covers the photo.
 class ClockOverlay extends StatefulWidget {
-  final String size; // 'small', 'medium', 'large'
+  /// Size of the time digits, 1 (smallest) to 5 (largest).
+  final int timeSizeLevel;
+
+  /// Size of the date (and weather) text, 1 (smallest) to 5 (largest) -
+  /// independent of [timeSizeLevel], so the date can be made bigger or
+  /// smaller relative to the time without the two being tied together.
+  final int dateSizeLevel;
 
   /// One of: 'topLeft', 'topCenter', 'topRight', 'centerLeft', 'center',
   /// 'centerRight', 'bottomLeft', 'bottomCenter', 'bottomRight'.
@@ -61,7 +67,8 @@ class ClockOverlay extends StatefulWidget {
 
   const ClockOverlay({
     super.key,
-    required this.size,
+    this.timeSizeLevel = 3,
+    this.dateSizeLevel = 3,
     required this.position,
     this.style = 'elegant',
     this.textColor = 'white',
@@ -207,20 +214,18 @@ class _ClockOverlayState extends State<ClockOverlay> {
     super.dispose();
   }
 
-  double get _fontSize {
-    switch (widget.size) {
-      case 'small':
-        return 32;
-      case 'large':
-        return 72;
-      case 'medium':
-      default:
-        return 48;
-    }
-  }
+  // 5-level size scales for the time digits and the date text, set
+  // independently of each other via widget.timeSizeLevel/dateSizeLevel.
+  static const List<double> _timeSizeScale = [28, 38, 48, 60, 76];
+  static const List<double> _dateSizeScale = [14, 18, 22, 28, 34];
 
-  double get _secondaryFontSize =>
-      _fontSize * (widget.layout == 'compact' ? 0.3 : 0.38);
+  double get _fontSize =>
+      _timeSizeScale[widget.timeSizeLevel.clamp(1, 5) - 1];
+
+  double get _secondaryFontSize {
+    final base = _dateSizeScale[widget.dateSizeLevel.clamp(1, 5) - 1];
+    return widget.layout == 'compact' ? base * 0.85 : base;
+  }
 
   Color get _textColor => _colorPalette[widget.textColor] ?? Colors.white;
 
@@ -341,8 +346,15 @@ class _ClockOverlayState extends State<ClockOverlay> {
   // Applies the selected Google Fonts family (if any) on top of a base style,
   // preserving its size/weight/color/shadows/etc. 'system' leaves the base
   // style untouched.
-  TextStyle _applyFont(TextStyle base) {
-    switch (widget.font) {
+  TextStyle _applyFont(TextStyle base) => applyFontFamily(widget.font, base);
+
+  /// Applies [font] (one of the ClockOverlay.font values) to [base], the same
+  /// way the clock overlay itself does - exposed statically so other widgets
+  /// (e.g. the font picker's preview thumbnails in settings) render font
+  /// samples with exactly the same mapping, instead of a second copy of this
+  /// switch that could drift out of sync.
+  static TextStyle applyFontFamily(String font, TextStyle base) {
+    switch (font) {
       case 'notoSansKr':
         return GoogleFonts.notoSansKr(textStyle: base);
       case 'blackHanSans':
