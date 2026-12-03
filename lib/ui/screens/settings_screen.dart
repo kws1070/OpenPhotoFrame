@@ -329,11 +329,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   Future<void> _loadAppVersion() async {
-    // A simple, steadily-increasing "x.xx" number derived from the commit
-    // count (e.g. "0.96") when this build was compiled with one embedded,
-    // since the plain pubspec version alone doesn't change between
-    // continuous dev-latest builds and so can't tell the user whether
-    // they're actually up to date.
+    // The app's actual version (e.g. "1.12.98"). CI gives every continuous
+    // build its own patch number equal to the commit count, so this already
+    // goes up by one with every build - no separate display format needed.
     final version = await UpdateService.currentVersionLabel();
 
     if (mounted) {

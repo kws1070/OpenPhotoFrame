@@ -212,9 +212,10 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
 
     final assetName = '${asset['name']}';
     final commitCount = _parseCommitCount(assetName);
+    final version = _parseVersionPrefix(assetName) ?? _devTag;
 
     return UpdateInfo(
-      version: commitCount != null ? formatBuildVersion(commitCount) : _devTag,
+      version: version,
       tag: _devTag,
       downloadUrl: '${asset['browser_download_url']}',
       assetName: assetName,
@@ -224,11 +225,22 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Extracts the commit-count segment from a dev build's filename, e.g.
-  /// "OpenPhotoFrame-1.12.1-dev-0083-arm64-v8a.apk" -> 83.
+  /// "OpenPhotoFrame-1.12.98-dev-0098-arm64-v8a.apk" -> 98.
   int? _parseCommitCount(String assetName) {
     final match = RegExp(r'-dev-(\d+)-').firstMatch(assetName);
     if (match == null) return null;
     return int.tryParse(match.group(1)!);
+  }
+
+  /// Extracts the actual app version embedded in a build's filename, e.g.
+  /// "OpenPhotoFrame-1.12.98-dev-0098-arm64-v8a.apk" -> "1.12.98". CI sets
+  /// this as the APK's own `--build-name`, so it's the same version the
+  /// installed app reports via PackageInfo once that build is running -
+  /// letting [currentVersionLabel] and this stay in sync.
+  String? _parseVersionPrefix(String assetName) {
+    final match =
+        RegExp(r'OpenPhotoFrame-(\d+\.\d+\.\d+)-').firstMatch(assetName);
+    return match?.group(1);
   }
 
   /// Picks the APK asset matching the device ABI, falling back to a universal
@@ -390,25 +402,12 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Human-readable label for the build actually running right now, e.g.
-  /// "0.96". The pubspec version alone doesn't change between continuous
-  /// dev-latest builds, so showing only that would make every build look
-  /// identical - this instead derives a plain, steadily-increasing version
-  /// number straight from the commit count, which does change every build.
+  /// "1.12.98". CI gives every build its own actual version name (the patch
+  /// number is the commit count, via `--build-name` - see build-apk.yml), so
+  /// the real package version already goes up by one with every build; this
+  /// just reads it back rather than deriving a separate display number.
   static Future<String> currentVersionLabel() async {
-    if (_buildCommitCount > 0) {
-      return formatBuildVersion(_buildCommitCount);
-    }
     final pkg = await PackageInfo.fromPlatform();
     return pkg.version;
-  }
-
-  /// Turns a commit count into a simple, always-increasing "x.x"-style
-  /// version number that goes up by 0.1 per build (e.g. 98 -> "9.8", 134 ->
-  /// "13.4") instead of a "dev-NNNN" label - easier to read at a glance and
-  /// to compare build to build.
-  static String formatBuildVersion(int commitCount) {
-    final major = commitCount ~/ 10;
-    final minor = commitCount % 10;
-    return '$major.$minor';
   }
 }

@@ -38,9 +38,23 @@ jobs:
 
       - name: Compute build metadata
         run: |
-          VERSION=$(grep 'version:' pubspec.yaml | sed 's/version: //' | sed 's/+.*//')
+          PUBSPEC_VERSION=$(grep 'version:' pubspec.yaml | sed 's/version: //' | sed 's/+.*//')
           COMMIT_COUNT=$(printf "%04d" $(git rev-list --count HEAD))
           BUILD_NUMBER=$(git rev-list --count HEAD)
+
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            # Tagged release: use the version exactly as set in pubspec.yaml.
+            VERSION="${PUBSPEC_VERSION}"
+          else
+            # Continuous build from master: keep pubspec's major.minor, but
+            # make the patch number the commit count, so the app's own
+            # version (and what Settings shows as "Current version") goes up
+            # by one with every single build instead of staying frozen at
+            # whatever patch number is hardcoded in pubspec.yaml.
+            BASE_VERSION=$(echo "$PUBSPEC_VERSION" | cut -d. -f1,2)
+            VERSION="${BASE_VERSION}.${BUILD_NUMBER}"
+          fi
+
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
           echo "COMMIT_COUNT=${COMMIT_COUNT}" >> $GITHUB_ENV
           echo "BUILD_NUMBER=${BUILD_NUMBER}" >> $GITHUB_ENV
@@ -79,6 +93,7 @@ jobs:
         if: steps.signing.outputs.has_signing == 'true'
         run: |
           flutter build apk --release --split-per-abi \
+            --build-name=${{ env.VERSION }} \
             --build-number=${{ env.BUILD_NUMBER }} \
             --dart-define=BUILD_COMMIT=${{ github.sha }} \
             --dart-define=BUILD_COMMIT_COUNT=${{ env.COMMIT_COUNT }}
@@ -87,6 +102,7 @@ jobs:
         if: github.ref == 'refs/heads/master'
         run: |
           flutter build apk --debug \
+            --build-name=${{ env.VERSION }} \
             --build-number=${{ env.BUILD_NUMBER }} \
             --dart-define=BUILD_COMMIT=${{ github.sha }} \
             --dart-define=BUILD_COMMIT_COUNT=${{ env.COMMIT_COUNT }}
